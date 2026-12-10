@@ -1,0 +1,13 @@
+# Godot
+.godot/
+*.translation
+
+# 导出产物
+/build/*
+!/build/web/
+/build/web/*
+!/build/web/.gitkeep
+
+# 本机
+__pycache__/
+*.pyc
