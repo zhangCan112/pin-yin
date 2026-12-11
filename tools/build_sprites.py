@@ -52,6 +52,29 @@ CUT_TABLE = [
 
 GENERATED = ["shell", "tnt_block", "fireball", "rock", "particle_square"]
 
+# --------------------------------------------------------------- 新怪物动画总表
+# docs/UI素材/新增怪物动画图.jpg：20 行 × 7 列（白底），一行一种怪。
+# 列序：待机 / 起手 / 攻击 / 受击 / 蓄势 / 待机变体 / 倒地。取其中 5 列做成游戏帧。
+SHEET_SRC = r"新增怪物动画图.jpg"
+SHEET_COLS = 7
+SHEET_FRAMES = [("idle", 0), ("attack", 2), ("hurt", 3), ("power", 4), ("dead", 6)]
+SHEET_WORK_H = 720          # 小图先 NEAREST 放大到这个高度再抠图：白底/阴影阈值按 720px 源图标定
+SHEET_MAX_H = 360           # 终图上限（与其它敌人一致）
+SHEET_MAX_W = 480           # 倒地帧很宽，窗口再宽就整体等比缩小（省纹理内存）
+# (行号从 1 起, 怪物 id)；僵尸王 / 烈焰人沿用已有素材，跳过第 3、7 行
+SHEET_ROWS = [
+    (1, "skeleton_archer"), (2, "dark_knight"), (4, "ghast"), (5, "evoker"),
+    (6, "shadow_assassin"), (8, "magma_cube"), (9, "slime"), (10, "drowned_zombie"),
+    (11, "piglin_brute"), (12, "boar_king"), (13, "frost_priest"), (14, "ghost_sword"),
+    (15, "iron_back_bear"), (16, "bat_dragon"), (17, "iron_golem"), (18, "spider"),
+    (19, "snail"), (20, "zombie_soldier"),
+]
+# 总表里面朝右的怪（游戏里敌人站右侧、要面向左边的坦克）：整行水平镜像
+SHEET_FLIP = set()
+# 程序生成的投掷物：怪物配置 throw 字段取值
+SHEET_PROJECTILES = ["arrow", "bone", "web", "slime_ball", "water_ball", "ice_shard", "axe",
+                     "magic_orb"]
+
 
 # --------------------------------------------------------------- 抠图
 def cutout_source(rel: str, kind: str) -> Image.Image:
@@ -183,6 +206,122 @@ def cut_generic(name: str, rel: str, opt: dict) -> tuple[Image.Image, dict]:
         hx, hy = centroid_of(op & band)
         anchors["hand"] = [round(hx / img.width, 4), round(hy / img.height, 4)]
     return img, anchors
+
+
+# --------------------------------------------------------------- 新怪物动画总表切片
+def _content_bands(mask_1d: np.ndarray, expected: int) -> list[tuple[int, int]]:
+    """投影里连续有内容的段 → [(起点, 终点)]；段数对不上 expected 时返回 []。"""
+    bands: list[tuple[int, int]] = []
+    start = -1
+    for i, on in enumerate(mask_1d):
+        if on and start < 0:
+            start = i
+        elif not on and start >= 0:
+            bands.append((start, i))
+            start = -1
+    if start >= 0:
+        bands.append((start, len(mask_1d)))
+    return bands if len(bands) == expected else []
+
+
+def split_sheet_cells(img: Image.Image) -> list[list[Image.Image]]:
+    """按内容投影切成 行×7 格。投影切不出 20×7 时退回等分网格。"""
+    rgb = np.array(img.convert("RGB")).astype(np.int32)
+    ink = rgb.min(axis=2) < 225
+    row_bands = _content_bands(ink.any(axis=1), len(SHEET_ROWS))
+    col_bands = _content_bands(ink.any(axis=0), SHEET_COLS)
+    w, h = img.size
+    if not row_bands:
+        rh = h / len(SHEET_ROWS)
+        row_bands = [(int(i * rh), int((i + 1) * rh)) for i in range(len(SHEET_ROWS))]
+        print("  总表：行投影不是 %d 段，改用等分行" % len(SHEET_ROWS))
+    if not col_bands:
+        cw = w / SHEET_COLS
+        col_bands = [(int(i * cw), int((i + 1) * cw)) for i in range(SHEET_COLS)]
+        print("  总表：列投影不是 %d 段，改用等分列" % SHEET_COLS)
+    cells: list[list[Image.Image]] = []
+    for (y0, y1) in row_bands:
+        row: list[Image.Image] = []
+        for (x0, x1) in col_bands:
+            row.append(img.crop((x0, y0, x1, y1)))
+        cells.append(row)
+    return cells
+
+
+def cut_sheet_row(cells: list[Image.Image], row_no: int, flip: bool) -> tuple[dict[str, Image.Image], dict[str, dict]]:
+    """一行 7 格 → {帧名: 图} + 锚点。
+    同一只怪的所有帧共用一个裁剪窗口（各行帧内容外接矩形的并集）：同尺度、同底边、
+    同左右位置，游戏里切帧不跳；底边中点锚定后倒地帧也是贴地的。
+    """
+    cells = list(cells)
+    if flip:
+        cells = [c.transpose(Image.FLIP_LEFT_RIGHT) for c in cells]
+    cw = max(c.width for c in cells)
+    ch = max(c.height for c in cells)
+    up = max(1.0, SHEET_WORK_H / ch)  # 格子不够大时放大到 ~720px 高
+    cut: list[Image.Image] = []
+    boxes: list[tuple[int, int, int, int]] = []
+    for c in cells:
+        if up > 1.0:
+            c = c.resize((round(c.width * up), round(c.height * up)), Image.NEAREST)
+        im = cutout_white_bg(c.convert("RGB"))
+        im, _ = keep_body_components(im, mode="bbox")
+        im = erode_alpha(im, 1)
+        im = remove_connected_shadow(im)
+        box = im.getbbox()
+        if box is None:
+            raise RuntimeError(f"总表第 {row_no} 行有一格抠不出内容")
+        boxes.append(box)
+        cut.append(im)
+    x0 = min(b[0] for b in boxes) - 4
+    y0 = min(b[1] for b in boxes) - 4
+    x1 = max(b[2] for b in boxes) + 4
+    y1 = max(b[3] for b in boxes) + 4
+    x0, y0 = max(0, x0), max(0, y0)
+    scale = min(1.0, SHEET_MAX_H / (y1 - y0), SHEET_MAX_W / (x1 - x0))
+    frames: dict[str, Image.Image] = {}
+    anchors: dict[str, dict] = {}
+    for (name, col) in SHEET_FRAMES:
+        im = cut[col].crop((x0, y0, x1, y1))
+        if scale < 1.0:
+            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))),
+                           Image.LANCZOS)
+        a = {"body": [0.5, 0.5]}
+        if name == "attack":
+            arr = as_array(im)
+            op = arr[..., 3] > 10
+            ys, xs = np.nonzero(op)
+            if len(xs):
+                left = int(xs.min())
+                band_w = max(8, int((xs.max() - left) * 0.12))
+                band = np.zeros(op.shape, bool)
+                band[:, left: left + band_w] = True
+                hx, hy = centroid_of(op & band)
+                a["hand"] = [round(hx / im.width, 4), round(hy / im.height, 4)]
+        frames[name] = im
+        anchors[name] = a
+    return frames, anchors
+
+
+def build_sheet_monsters(report: dict[str, dict]) -> list[tuple[str, Image.Image]]:
+    """切总表 → assets/sprites/<id>_<frame>.png，并入 sprites.json 报告。返回目检用列表。"""
+    path = src(SHEET_SRC)
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"找不到怪物动画总表：{path}")
+    sheet = Image.open(path)
+    print(f"  怪物总表 {sheet.width}x{sheet.height} → {len(SHEET_ROWS)} 行 × {SHEET_COLS} 列")
+    cells = split_sheet_cells(sheet)
+    items: list[tuple[str, Image.Image]] = []
+    for (row_no, mid) in SHEET_ROWS:
+        frames, anchors = cut_sheet_row(cells[row_no - 1], row_no, mid in SHEET_FLIP)
+        for name, im in frames.items():
+            key = f"{mid}_{name}"
+            save_png(im, os.path.join(SPRITES_DIR, f"{key}.png"))
+            report[key] = {"w": im.width, "h": im.height, "anchors": anchors[name]}
+            items.append((key, im))
+        print(f"  {mid:18s} {len(frames)} 帧  {frames['idle'].width}x{frames['idle'].height}"
+              f"  hand {anchors['attack'].get('hand')}")
+    return items
 
 
 # --------------------------------------------------------------- 程序生成的小精灵
@@ -349,7 +488,176 @@ def gen_particle() -> Image.Image:
     return Image.new("RGBA", (8, 8), (255, 255, 255, 255))
 
 
+def gen_throw_16(art: list[str], colors: dict[str, str]) -> Image.Image:
+    """16×16 字符画 ×3 → 48×48 投掷物。"""
+    return put(px_canvas(16, 16, 3), art, {k: hex_rgb(v) for k, v in colors.items()}, 3)
+
+
+def gen_arrow() -> Image.Image:
+    """箭（朝左飞向坦克）。"""
+    c = {"o": "#3a2a1a", "w": "#7a4e24", "s": "#c9d1d9", "h": "#fff4d6", "f": "#d9453b"}
+    g = grid_art(16, 16)
+    grect(g, 4, 7, 12, 7, "w")       # 箭杆
+    grect(g, 4, 8, 12, 8, "o")
+    grect(g, 2, 6, 5, 6, "f")        # 尾羽
+    grect(g, 1, 7, 4, 7, "f")
+    grect(g, 2, 8, 5, 8, "f")
+    grect(g, 3, 5, 3, 5, "o")
+    grect(g, 2, 9, 2, 9, "o")
+    grect(g, 13, 5, 13, 9, "s")      # 箭头
+    grect(g, 14, 6, 14, 8, "s")
+    grect(g, 15, 7, 15, 7, "h")
+    grect(g, 12, 4, 12, 4, "o")
+    grect(g, 12, 10, 12, 10, "o")
+    return gput(g, c, 3)
+
+
+def gen_bone() -> Image.Image:
+    """骨头（横放）。"""
+    c = {"o": "#5a4a3a", "w": "#fffaf0", "d": "#d8ccb4"}
+    g = grid_art(16, 16)
+    grect(g, 5, 7, 10, 8, "w")       # 骨干
+    grect(g, 5, 8, 10, 8, "d")
+    for (x0, x1) in ((2, 5), (10, 13)):   # 两端骨节
+        grect(g, x0 + 1, 4, x1 - 1, 5, "w")
+        grect(g, x0, 5, x1, 10, "w")
+        grect(g, x0 + 1, 10, x1 - 1, 11, "d")
+        grect(g, x0, 8, x1, 10, "d")
+    grect(g, 5, 6, 5, 6, "o")
+    grect(g, 10, 9, 10, 9, "o")
+    return gput(g, c, 3)
+
+
+def gen_orb(main: str, dark: str, light: str, glow: str) -> Image.Image:
+    """圆球类投掷物：深色描边 + 本色 + 高光 + 左上小亮点。"""
+    c = {"o": "#2a1a2e", "m": main, "d": dark, "l": light, "w": glow}
+    art = [
+        "................",
+        ".....oooooo.....",
+        "...oommmmmmoo...",
+        "..ommllmmmmdmo..",
+        ".ommlllmmmmmddo.",
+        ".omllwwmmmmmddo.",
+        "ommlwwmmmmmmdddo",
+        "ommlwmmmmmmmdddo",
+        "ommmmmmmmmmddddo",
+        "ommmmmmmmmdddddo",
+        ".ommmmmdddddddo.",
+        ".ommmdddddddddo.",
+        "..ommddddddddo..",
+        "...ooddddddoo...",
+        ".....oooooo.....",
+        "................",
+    ]
+    return gen_throw_16(art, c)
+
+
+def gen_web() -> Image.Image:
+    """蛛网团：白灰同心环 + 十字辐条。"""
+    c = {"o": "#6b7178", "w": "#f4f6f8", "d": "#c2c9cf"}
+    g = grid_art(16, 16)
+    for ring, ch in ((7, "o"), (6, "w"), (4, "d"), (3, "w"), (1, "d")):
+        for y in range(16):
+            for x in range(16):
+                if abs(round(((x - 7.5) ** 2 + (y - 7.5) ** 2) ** 0.5) - ring) == 0:
+                    g[y, x] = ch
+    for i in range(2, 13):           # 辐条
+        g[7, i] = g[8, i] = "o"
+        g[i, 7] = g[i, 8] = "o"
+    g[3, 3] = g[12, 12] = g[3, 12] = g[12, 3] = "o"
+    return gput(g, c, 3)
+
+
+def gen_ice_shard() -> Image.Image:
+    """冰锥（尖朝左）。"""
+    c = {"o": "#2a6a8a", "c": "#9ee8ff", "b": "#5ec8ee", "w": "#f2fcff"}
+    g = grid_art(16, 16)
+    for x in range(2, 15):           # 上下对称的菱形
+        half = int((x - 1) * 0.45) if x < 13 else 3
+        lo, hi = 7 - half, 8 + half
+        grect(g, x, lo, x, hi, "b")
+        if hi - lo >= 2:
+            grect(g, x, lo + 1, x, 7, "c")
+            grect(g, x, lo + 1, x, lo + 1, "w")
+    grect(g, 1, 7, 1, 8, "w")
+    grect(g, 14, 4, 14, 11, "o")
+    grect(g, 15, 5, 15, 10, "o")
+    return gput(g, c, 3)
+
+
+def gen_axe() -> Image.Image:
+    """金斧（柄横放，斧刃朝左）。"""
+    c = {"o": "#3a2a14", "w": "#8a5a2b", "g": "#f5b82e", "d": "#c9861a", "l": "#ffe9a0"}
+    g = grid_art(16, 16)
+    grect(g, 5, 7, 14, 8, "w")       # 柄
+    grect(g, 5, 9, 14, 9, "o")
+    grect(g, 5, 6, 14, 6, "o")
+    grect(g, 14, 6, 14, 9, "o")
+    grect(g, 3, 2, 5, 12, "g")       # 斧背
+    grect(g, 1, 4, 2, 10, "l")       # 刃
+    grect(g, 0, 6, 0, 8, "l")
+    grect(g, 3, 1, 5, 1, "o")
+    grect(g, 3, 13, 5, 13, "o")
+    grect(g, 6, 2, 6, 12, "d")
+    grect(g, 1, 3, 2, 3, "o")
+    grect(g, 1, 11, 2, 11, "o")
+    return gput(g, c, 3)
+
+
 # --------------------------------------------------------------- 主流程
+def _generate_all() -> dict[str, Image.Image]:
+    """全部程序生成的小精灵（弹体 + 怪物投掷物）。"""
+    return {
+        "shell": gen_shell(),
+        "tnt_block": gen_tnt_block(),
+        "fireball": gen_fireball(),
+        "rock": gen_rock(),
+        "particle_square": gen_particle(),
+        "arrow": gen_arrow(),
+        "bone": gen_bone(),
+        "web": gen_web(),
+        "ice_shard": gen_ice_shard(),
+        "axe": gen_axe(),
+        "magic_orb": gen_orb("#a24fd8", "#6b2a9e", "#d08cf5", "#fff0ff"),
+        "slime_ball": gen_orb("#4fc04a", "#2a8a2e", "#9be878", "#f0ffe0"),
+        "water_ball": gen_orb("#3f9fe8", "#1f5fa8", "#8fd0ff", "#eaf8ff"),
+    }
+
+
+def _review_monsters(monster_items: list[tuple[str, Image.Image]]) -> str:
+    """新怪物目检拼版：一行一只怪（idle / attack / hurt / power / dead），草绿底。"""
+    return review_sheet(monster_items, os.path.join(REVIEW_DIR, "monsters.png"),
+                        bg_hex="#6fbf44", cell=190, cols=5)
+
+
+def run_sheet_only() -> None:
+    """只重建怪物总表切片 + 投掷物，其余精灵与 sprites.json 里已有条目保持不动。
+    用法：python tools/build_sprites.py --sheet-only"""
+    ensure_dirs()
+    jp = os.path.join(SPRITES_DIR, "sprites.json")
+    report: dict[str, dict] = {}
+    if os.path.exists(jp):
+        with open(jp, encoding="utf-8") as f:
+            loaded = json.load(f)
+        if isinstance(loaded, dict):
+            report = loaded
+    products: list[str] = []
+    for name, img in _generate_all().items():
+        if name in GENERATED:
+            continue  # 旧弹体不动，只写新投掷物
+        path = os.path.join(SPRITES_DIR, f"{name}.png")
+        save_png(img, path)
+        products.append(path)
+        report[name] = {"w": img.width, "h": img.height, "anchors": {"body": [0.5, 0.5]}}
+        print(f"  {name:22s} {img.width}x{img.height}  (程序生成)")
+    monster_items = build_sheet_monsters(report)
+    products.extend(os.path.join(SPRITES_DIR, f"{k}.png") for k, _ in monster_items)
+    save_json(report, jp)
+    products.append(jp)
+    print(f"  怪物目检拼版 -> {os.path.relpath(_review_monsters(monster_items), ROOT)}")
+    print_products("精灵 assets/sprites/", products)
+
+
 def run() -> None:
     ensure_dirs()
     products: list[str] = []
@@ -376,19 +684,17 @@ def run() -> None:
         print(f"  {name:22s} {w}x{h}  透明占比 {transparent:.2f}  锚点 {anchors}")
 
     # 程序生成
-    gen = {
-        "shell": gen_shell(),
-        "tnt_block": gen_tnt_block(),
-        "fireball": gen_fireball(),
-        "rock": gen_rock(),
-        "particle_square": gen_particle(),
-    }
+    gen = _generate_all()
     for name, img in gen.items():
         path = os.path.join(SPRITES_DIR, f"{name}.png")
         n = save_png(img, path)
         products.append(path)
         report[name] = {"w": img.width, "h": img.height, "anchors": {"body": [0.5, 0.5]}}
         print(f"  {name:22s} {img.width}x{img.height}  (程序生成)")
+
+    # 新怪物动画总表 → 每只怪 idle / attack / hurt / power / dead 五帧
+    monster_items = build_sheet_monsters(report)
+    products.extend(os.path.join(SPRITES_DIR, f"{k}.png") for k, _ in monster_items)
 
     save_json(report, os.path.join(SPRITES_DIR, "sprites.json"))
     products.append(os.path.join(SPRITES_DIR, "sprites.json"))
@@ -401,6 +707,8 @@ def run() -> None:
     out = review_sheet(items, os.path.join(REVIEW_DIR, "sprites.png"),
                        bg_hex="#6fbf44", cell=260, cols=5)
     print(f"  目检拼版 -> {os.path.relpath(out, ROOT)}")
+    out_m = _review_monsters(monster_items)
+    print(f"  怪物目检拼版 -> {os.path.relpath(out_m, ROOT)}")
 
     # 底部放大检查图：裁每个抠图精灵底部 ~22%，约 2 倍放大，草绿底，标注文件名
     feet = []
@@ -444,4 +752,9 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    run()
+    import sys
+
+    if "--sheet-only" in sys.argv[1:]:
+        run_sheet_only()
+    else:
+        run()

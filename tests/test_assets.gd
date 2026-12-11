@@ -192,6 +192,43 @@ func test_sprites_textures_icons_loadable() -> void:
 		assert_has_key(meta, "zombie_king_idle", "sprites.json 含 zombie_king_idle")
 
 
+## 正式配置里每一档的每一只怪：idle / attack / hurt / dead 四帧贴图都能加载，
+## 配置的投掷物贴图存在，并能从待机贴图取到 3 个主色（碎块调色板）。
+func test_every_config_monster_has_frames() -> void:
+	var f := FileAccess.open("res://data/config.json", FileAccess.READ)
+	assert_true(f != null, "config.json 存在")
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f = null
+	if not (parsed is Dictionary):
+		assert_true(false, "config.json 可解析为对象")
+		return
+	var tiers: Variant = (parsed as Dictionary).get("enemy_tiers", [])
+	if not (tiers is Array):
+		assert_true(false, "config.json 有 enemy_tiers")
+		return
+	var throws := {}
+	for t: Variant in (tiers as Array):
+		if t is Dictionary:
+			for e: Variant in (t as Dictionary).get("enemies", []):
+				if e is Dictionary:
+					throws[str((e as Dictionary).get("id", ""))] = str((e as Dictionary).get("throw", ""))
+	assert_gt(throws.size(), 10, "配置里的怪物应远多于原来的 3 只，实际 %d" % throws.size())
+	var missing: Array[String] = []
+	for id: String in throws.keys():
+		for frame in ["idle", "attack", "hurt", "dead"]:
+			if ActorView.load_tex(id + "_" + frame) == null:
+				missing.append(id + "_" + frame)
+		if ActorView.load_tex(str(throws[id])) == null:
+			missing.append(str(throws[id]))
+		if ActorView.load_tex(id + "_idle") != null:
+			assert_eq(ActorView.dominant_colors(id + "_idle", 3).size(), 3,
+					"%s 能从待机贴图取到 3 个主色" % id)
+	assert_true(missing.is_empty(), "怪物贴图缺失 %d 个（前 10：%s）"
+		% [missing.size(), _first(missing, 10)])
+
+
 ## 音效 18 个 WAV 全部可加载；战斗音乐 OGG 可加载。
 func test_sfx_and_music_loadable() -> void:
 	var files: PackedStringArray = []

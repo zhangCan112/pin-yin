@@ -194,6 +194,13 @@ func start_session() -> void:
 	request_screen("battle", {})
 
 
+## 本局战斗配置：enemies 换成按局号轮换的怪物阵容（弱→强分档，见 EnemyRoster）
+func battle_config() -> Dictionary:
+	var cfg := config.duplicate(true)
+	cfg["enemies"] = EnemyRoster.build(config, learner.total_sessions() if learner != null else 0)
+	return cfg
+
+
 func next_question() -> Dictionary:
 	if session == null:
 		return {}

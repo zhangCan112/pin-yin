@@ -363,6 +363,14 @@ func total_questions() -> int:
 	return n
 
 
+## 累计完成的局数（跨天求和）：用作关卡怪物的轮换局号，连着玩每局换一批怪
+func total_sessions() -> int:
+	var n := 0
+	for dd in data.get("days", {}).values():
+		n += int((dd as Dictionary).get("sessions", 0))
+	return n
+
+
 # ---------- 内部：日期 ----------
 
 ## 公历日序号（Howard Hinnant 的 days_from_civil），避免 unix 时间戳时区误差

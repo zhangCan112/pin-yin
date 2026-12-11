@@ -39,6 +39,10 @@ func open(_payload: Dictionary) -> void:
 		var cfg_v: Variant = _app.get("config")
 		if cfg_v is Dictionary:
 			config = cfg_v
+		if _app.has_method("battle_config"):
+			var bc_v: Variant = _app.call("battle_config")
+			if bc_v is Dictionary:
+				config = bc_v
 		var bank: Variant = _app.get("bank")
 		if bank != null:
 			var tb: Variant = bank.get("tables")
@@ -157,7 +161,7 @@ func _start_wave(index: int) -> void:
 	panel.set_busy(true)
 	_entering = true
 	var enemy := battle.current_enemy()
-	stage.set_enemy(str(enemy.get("id", "zombie_king")), str(enemy.get("name", "僵尸王")))
+	stage.set_enemy(str(enemy.get("id", "zombie_king")), str(enemy.get("name", "僵尸王")), enemy)
 	stage.set_wave(battle.enemy_index, battle.enemies.size(), str(enemy.get("name", "")))
 	stage.set_enemy_hp(battle.enemy_hp, _enemy_max_hp())
 	stage.set_player_hp(battle.player_hp, battle.player_max_hp)

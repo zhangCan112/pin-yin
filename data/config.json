@@ -1,9 +1,42 @@
 {
   "game_title": "拼音坦克大战",
-  "enemies": [
-    {"id": "zombie_king", "name": "僵尸王", "hp": 4},
-    {"id": "tnt_golem", "name": "TNT 傀儡", "hp": 4},
-    {"id": "blaze", "name": "烈焰人", "hp": 5}
+  "enemy_tiers": [
+    {
+      "name": "先头小兵",
+      "enemies": [
+        {"id": "slime", "name": "史莱姆", "hp": 3, "height": 230, "throw": "slime_ball"},
+        {"id": "spider", "name": "洞穴蜘蛛", "hp": 3, "height": 210, "throw": "web"},
+        {"id": "skeleton_archer", "name": "骷髅弓箭手", "hp": 3, "height": 280, "throw": "arrow"},
+        {"id": "bat_dragon", "name": "小蝠龙", "hp": 3, "height": 230, "throw": "magic_orb"},
+        {"id": "snail", "name": "紫壳蜗牛", "hp": 3, "height": 210, "throw": "slime_ball"},
+        {"id": "ghost_sword", "name": "幽灵小剑客", "hp": 3, "height": 270, "throw": "ice_shard"},
+        {"id": "zombie_soldier", "name": "僵尸兵", "hp": 3, "height": 280, "throw": "rock"}
+      ]
+    },
+    {
+      "name": "主力怪",
+      "enemies": [
+        {"id": "zombie_king", "name": "僵尸王", "hp": 4, "height": 290, "throw": "rock"},
+        {"id": "tnt_golem", "name": "TNT 傀儡", "hp": 4, "height": 290, "throw": "tnt_block"},
+        {"id": "drowned_zombie", "name": "溺尸", "hp": 4, "height": 290, "throw": "water_ball"},
+        {"id": "dark_knight", "name": "暗影骑士", "hp": 4, "height": 290, "throw": "magic_orb"},
+        {"id": "evoker", "name": "唤魔师", "hp": 4, "height": 280, "throw": "magic_orb"},
+        {"id": "magma_cube", "name": "岩浆怪", "hp": 4, "height": 250, "throw": "fireball"},
+        {"id": "iron_back_bear", "name": "铁背熊", "hp": 4, "height": 260, "throw": "rock"}
+      ]
+    },
+    {
+      "name": "把关 BOSS",
+      "enemies": [
+        {"id": "blaze", "name": "烈焰人", "hp": 5, "height": 310, "throw": "fireball"},
+        {"id": "ghast", "name": "恶魂", "hp": 5, "height": 310, "throw": "fireball"},
+        {"id": "shadow_assassin", "name": "暗影刺客", "hp": 5, "height": 290, "throw": "bone"},
+        {"id": "piglin_brute", "name": "猪灵蛮兵", "hp": 5, "height": 290, "throw": "axe"},
+        {"id": "boar_king", "name": "疣猪王", "hp": 5, "height": 260, "throw": "rock"},
+        {"id": "frost_priest", "name": "冰霜祭司", "hp": 5, "height": 300, "throw": "ice_shard"},
+        {"id": "iron_golem", "name": "铁傀儡", "hp": 5, "height": 320, "throw": "rock"}
+      ]
+    }
   ],
   "player_hp": 100,
   "damage_per_error": 10,
