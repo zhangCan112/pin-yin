@@ -49,6 +49,7 @@ var _reduced := false
 var _demo_i := 0                 # 已打出的回合数（决定本次打谁）
 var _stand_x := {}               # 角色下标 → 站位 x
 var _shell: ActorView = null
+var _trail: BattleStage.ShellTrail = null   # 小回合炮弹的尾焰
 var _throwable: ActorView = null
 var _flash: BattleStage.MuzzleFlash = null
 
@@ -144,9 +145,11 @@ func _build() -> void:
 	_hold_btn.hold_completed.connect(_on_parent)
 	bottom.add_child(_hold_btn)
 
-	# 小回合用的炮弹 / 投掷物 / 炮口光斑（画在所有角色之上）
+	# 小回合用的炮弹 / 投掷物 / 炮口光斑（画在所有角色之上）；炮弹按弹体中心锚定
 	_shell = ActorView.new()
-	_shell.setup("shell", 48, 24, "width", Color("d8d2c2"), "shell")
+	_shell.setup("shell", 68, 32, "width", Color("d8d2c2"), "shell")
+	_shell.set_center_anchored(true)
+	_shell.set_nearest_filter()
 	_shell.visible = false
 	add_child(_shell)
 	_throwable = ActorView.new()
@@ -175,7 +178,10 @@ func _demo_fire() -> void:
 	var monster: ActorView = monsters[(_demo_i * 5 + 2) % monsters.size()]
 	_demo_i += 1
 	var muzzle := _tank.position + _tank.anchor_point(0.93, 0.42)
-	_flash.position = muzzle
+	# 打在怪物身体朝向坦克的一侧（不穿到正中）
+	var target := monster.position + monster.center_point() \
+			- Vector2(monster.display_size().x * 0.2, 0.0)
+	_flash.position = muzzle + Vector2(12.0, 0.0)
 	_flash.fire()
 	_tank.set_tex("tank_fire")
 	var base_x := _tank.position.x
@@ -185,14 +191,17 @@ func _demo_fire() -> void:
 	recoil.tween_property(_tank, "position:x", base_x, 0.2)\
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	recoil.tween_callback(func() -> void: _tank.set_tex("tank_idle"))
-	_launch(_shell, muzzle, monster.position + monster.anchor_point(0.5, 0.5), 0.35,
-			func() -> void: _demo_impact(monster))
+	_launch_shell(muzzle, target, monster)
 
 
 func _demo_impact(monster: ActorView) -> void:
 	_shell.visible = false
+	if _trail != null and is_instance_valid(_trail):
+		_trail.stop()  # 剩下的尾焰自己淡完
 	var id := _monster_id(monster)
-	var center := monster.position + monster.anchor_point(0.5, 0.5)
+	# 爆点 = 炮弹命中处（身体朝坦克的一侧）
+	var center := monster.position + monster.center_point() \
+			- Vector2(monster.display_size().x * 0.2, 0.0)
 	_burst(center, ActorView.dominant_colors(id + "_idle", 3), 14)
 	monster.set_tex(id + "_hurt")
 	monster.modulate = Color(1.6, 1.6, 1.6)
@@ -234,12 +243,34 @@ func _demo_tank_hit() -> void:
 	tw.tween_property(_tank, "modulate", Color.WHITE, 0.3)
 
 
-## 弹体沿直线飞到目标点，到达后回调
-func _launch(proj: ActorView, from: Vector2, to: Vector2, dur: float, on_done: Callable) -> void:
+## 小回合的炮弹：带尾焰沿直线飞到怪物身上，到达后回调
+func _launch_shell(from: Vector2, to: Vector2, monster: ActorView) -> void:
+	if _trail != null and is_instance_valid(_trail):
+		_trail.stop()
+	_trail = BattleStage.ShellTrail.new()
+	add_child(_trail)
+	move_child(_trail, _shell.get_index())  # 尾焰画在炮弹之下
+	_trail.setup(_shell.display_size().x * 0.5, false, false)
+	_shell.visible = true
+	_shell.position = from
+	var dir := (to - from).normalized()
+	_shell.rotation = dir.angle()
+	var trail := _trail
+	var on_step := func(prev: Vector2, cur: Vector2) -> void: trail.follow(prev, cur, dir)
+	_launch(_shell, from, to, 0.35, func() -> void: _demo_impact(monster), on_step)
+
+
+## 弹体沿直线飞到目标点，到达后回调；on_step 非空时每帧带（上一帧位置, 当前位置）调用
+func _launch(proj: ActorView, from: Vector2, to: Vector2, dur: float, on_done: Callable,
+		on_step: Callable = Callable()) -> void:
 	proj.visible = true
 	proj.position = from
 	var tw := create_tween()
-	tw.tween_method(func(k: float) -> void: proj.position = from.lerp(to, k), 0.0, 1.0, dur)
+	tw.tween_method(func(k: float) -> void:
+		var prev: Vector2 = proj.position
+		proj.position = from.lerp(to, k)
+		if on_step.is_valid():
+			on_step.call(prev, proj.position), 0.0, 1.0, dur)
 	tw.tween_callback(on_done)
 
 

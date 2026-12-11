@@ -30,6 +30,7 @@ scripts/battle/answer_panel.gd class_name AnswerPanel     下半屏答题面板
 scripts/main.gd                                          挂在 scenes/main.tscn 根
 scenes/main.tscn                                          根 Control "Main"
 tests/ui/kit_preview.gd                                UI 组件预览（截图用）
+tests/ui/shell_preview.gd                              炮弹演出预览（普通 / 完美暴击 / 减少动态逐帧分镜截图）
 tests/smoke/harness.gd                                 冒烟测试驱动
 assets/**                                               资源流水线产物
 tools/*.py, tools/build_all.py                         Python 资源流水线
@@ -241,7 +242,7 @@ func _show(screen: String, payload: Dictionary) -> void
 ### 5.1 标题画面 `TitleScreen`
 
 - 背景：`SkyBackground`，地面高 120，有远城和树。
-- 角色装饰（精灵存在才画；全部以**底边中点**站在地面上）：坦克 `tank_idle` 在 x=190，宽 250；英雄 `hero_idle` 在 x=345，高 190；右侧怪物群共 8 只（`TitleScreen.MONSTER_CROWD`，从左到右：幽灵小剑客、骷髅弓箭手、史莱姆、洞穴蜘蛛、僵尸王、溺尸、小蝠龙、烈焰人），从 x≈530 到右缘错落排开，后排/悬浮的怪抬高并缩小；最左几只头顶保持 y ≥ 412，不压今日进度文字；并按实际宽高比保证**最右边缘 ≤ 1272**（超出则等比缩小/左移）。坦克不做上下浮动，底边中点在草地上沿 + 4px，履带下方画一个柔和的椭圆接触阴影（宽约为坦克显示宽度的 72%、高 12–14px、深色半透明、跟随坦克位移、绘制在坦克之下）。**角色循环"打个小回合"**（不出声、不分胜负；减少动态时全部静止）：标题淡入 1s 后开始，每 1.9s 一回合，按步长 5 轮流打 8 只怪（相邻回合不相邻），不出声、不分胜负；坦克换 `tank_fire` + 炮口光斑 + 后坐 10px，炮弹 0.35s 飞到怪物；怪物换 `_hurt` + 亮闪 + 后退 14px 回位；0.65s 后它换 `_attack`、前扑 40px 并投掷物（石块 / TNT / 火球）飞向坦克，坦克红闪，双方回 `_idle`。弹道在 y≈490，低于今日进度文字。
+- 角色装饰（精灵存在才画；全部以**底边中点**站在地面上）：坦克 `tank_idle` 在 x=190，宽 250；英雄 `hero_idle` 在 x=345，高 190；右侧怪物群共 8 只（`TitleScreen.MONSTER_CROWD`，从左到右：幽灵小剑客、骷髅弓箭手、史莱姆、洞穴蜘蛛、僵尸王、溺尸、小蝠龙、烈焰人），从 x≈530 到右缘错落排开，后排/悬浮的怪抬高并缩小；最左几只头顶保持 y ≥ 412，不压今日进度文字；并按实际宽高比保证**最右边缘 ≤ 1272**（超出则等比缩小/左移）。坦克不做上下浮动，底边中点在草地上沿 + 4px，履带下方画一个柔和的椭圆接触阴影（宽约为坦克显示宽度的 72%、高 12–14px、深色半透明、跟随坦克位移、绘制在坦克之下）。**角色循环"打个小回合"**（不出声、不分胜负；减少动态时全部静止）：标题淡入 1s 后开始，每 1.9s 一回合，按步长 5 轮流打 8 只怪（相邻回合不相邻），不出声、不分胜负；坦克换 `tank_fire` + 像素炮口焰 + 后坐 10px，炮弹（带火花尾焰）0.35s 飞到怪物身上；怪物换 `_hurt` + 亮闪 + 后退 14px 回位；0.65s 后它换 `_attack`、前扑 40px 并投掷物（石块 / TNT / 火球）飞向坦克，坦克红闪，双方回 `_idle`。弹道在 y≈490，低于今日进度文字。
 - 标题："拼音坦克大战"（`TitleLabel` 104px，`gold`，描边 `ink` 10），居中，y=70。
 - 副标题："看字拼拼音，开炮打怪物！"（`OutlineLabel` 30），y=190。
 - **开始战斗** 按钮（`AttackButton`，400×92），居中，y=270 → `App.start_session()`。
@@ -361,7 +362,7 @@ func set_player_hp(hp: int, max_hp: int) -> void
 func show_question(item: Dictionary, listen: bool) -> void
 func set_char_hidden(hidden: bool) -> void
 func show_pinyin(pinyin: String) -> void
-func play_fire() -> void
+func play_fire(clean := false, finisher := false) -> void   # 普通 / 完美暴击 / 终结技，见下文"炮弹演出"
 func play_enemy_attack() -> void
 func play_enemy_defeated() -> void
 func play_enemy_enter() -> void
@@ -371,13 +372,26 @@ func show_float_text(text: String, kind: String) -> void     # kind: "combo"|"pe
 ```
 内部持有 `CharBubble`（转发 `replay_pressed`/`reveal_pressed`）、`HpBar`×2、主页/静音按钮。
 
-**弹道规则**：炮弹与敌人投掷物**不得穿过汉字气泡**——不做上拱弧线，走直线或轻微下坠（≤12px），并且在气泡的横向范围内强制压到气泡底边以下（`气泡.y + 气泡高度 + 6`）。
+**弹道规则**：炮弹与敌人投掷物**不得穿过汉字气泡**——不做上拱弧线。
+
+- **炮弹**（按弹体中心锚定，`ActorView.set_center_anchored`）：命中点取敌人身体朝坦克一侧约 1/5 身宽处（碰到身体就炸，不穿到正中）；个子高的敌人不瞄正中——命中点最多低于炮口水平线 14px，弹道走平。没被气泡挡住时走直线或轻微下坠（6px）。直线弹道被气泡挡住时，压到"弹体中心 ≥ 气泡底边线（`气泡.y + 气泡高度 + 6`）+ 余量（10px，弹体越大余量越大）"再从下方通过：下坠量乘一个平滑窗口（出膛后约 150px 内压下去、气泡横向范围两端各让出半个弹长并保持、临靶前回平），**全程连续、不跳变**。逐帧推进是出膛快、临靶略减速（1.3 → 0.7 倍平均速度），弹体朝向弹道切线。见 `test_shell_trajectory`。
+- **敌人投掷物**：直线，并在气泡的横向范围内强制压到气泡底边以下。
+
+**炮弹演出**（`play_fire(clean, finisher)`，三档）：
+
+| 档位 | 出膛 | 飞行 | 命中 |
+|---|---|---|---|
+| 普通 | 像素炮口焰（白核 + 金十字 + 橙斜刺，朝炮管方向更长）+ 硝烟 + 后坐 10px + 车体后仰 ≤1.3° + 轻震 2px | 出膛瞬间沿弹道拉长再回弹；火花尾焰（亮黄→橙的方块，按走过的距离等距落点，画在炮弹之下）+ 少量烟团 | 闪光星 + 回溅火花（朝回程方向）+ 方块碎屑（敌人调色板颜色）；敌人闪白后仰 |
+| 完美暴击 | 蓄力 0.16s → 更大更金的炮口焰 + 硝烟 + 后坐 16px + 轻震 3px | 金色炮弹 ×1.45 + 更粗的金色尾焰 | **顿帧 0.07s**（闪光星 + 敌人亮白定格）→ 冲击波环 + 碎屑 + 火花 + 强震屏 10px |
+| 终结技 | 不飞炮弹（蓄力光球 + 光束 / 流星 / 天雷 / 光柱 + 大爆炸） | — | — |
+
+尾焰 / 火花 / 硝烟都是手写管理的方块（`BattleStage.PixelBits` / `ShellTrail`，一个节点一次 `_draw`），不用 `CPUParticles2D`。**减少动态**时：无硝烟、无震屏、无后仰、无顿帧，尾焰只留稀疏亮焰，火花减半。
 
 **动画时长预算**（"动画不能挤占答题时间"）：
 
 | 动画 | 时长 | 备注 |
 |---|---|---|
-| 开炮到命中 | 0.35s | 炮口闪光 + 炮弹（轻微弧线）+ 命中爆炸（方块碎屑，敌人调色板颜色） |
+| 开炮到命中 | 0.35s | 炮口焰 + 硝烟 + 炮弹（尾焰、朝向弹道）+ 命中（闪光星 + 回溅火花 + 方块碎屑，敌人调色板颜色）；完美暴击另有 0.16s 蓄力前摇与 0.07s 命中顿帧 |
 | 敌人受击 | 0.25s | 闪白 + 后仰 + 轻微屏幕震动（≤6px，减少动态时无） |
 | 敌人反击 | 0.55s | 扑击 + 投掷物（僵尸：石块 `rock`；TNT：`tnt_block`；烈焰人：`fireball`）→ 坦克受击抖动 |
 | 敌人倒地 | 1.1s | 碎块爆散 + 倒地贴图 |
@@ -452,7 +466,7 @@ func show_float_text(text: String, kind: String) -> void     # kind: "combo"|"pe
 | `zombie_kid_hurt.png` | `受击动画/图片.jpg` | 小僵尸受挫 |
 
 - 尺寸：敌人高度上限 600px；坦克宽度上限 720px；用 LANCZOS 缩小。
-- 另外程序生成：`shell.png`（炮弹，朝右，48×24）、`tnt_block.png`（64×64）、`fireball.png`（48×48）、`rock.png`（48×48）、`particle_square.png`（8×8 白色，运行时染色）。
+- 另外程序生成：`shell.png`（炮弹，朝右，68×32：尖锥金弹头 + 铜弹带 + 钢弹体 + 收口弹尾，1 格深色描边；运行时显示 68 宽、按中心锚定、最近邻过滤）、`tnt_block.png`（64×64）、`fireball.png`（48×48）、`rock.png`（48×48）、`particle_square.png`（8×8 白色，运行时染色）。
 - 同时输出 `assets/sprites/sprites.json`：每个精灵 `{ "w", "h", "anchors": { "muzzle": [0.93, 0.42], "hand": [0.2, 0.45], "body": [0.5, 0.5] } }`（归一化坐标；坦克给 `muzzle`，敌人给 `hand`，全部给 `body`）。
 
 **抠图规则**：
@@ -542,6 +556,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 export    # 
 | `test_learner_model.gd` | 记录效果、间隔与到期日、脚手架升降、`need`、掌握判定、`parent_summary` 三行文本、每日进度、存取往返、坏数据容错 |
 | `test_session_scheduler.gd` | 用测试替身：重问队列；200 次抽样里不出现连续同一字；弱技能出题更多；听音题只出现在后期；`summary` 结构 |
 | `test_battle_controller.gd` | 扣血/击败/修复/通关事件序列；`defeated` 后不再扣血；`retry` 恢复 |
+| `test_shell_trajectory.gd` | 炮弹弹道（§5.3）：每只怪的命中点都在身体上；每只怪 × 普通/暴击两种弹体大小，弹体扫过气泡的范围内中心始终在气泡底边线 + 余量以下；60fps 逐帧推进无跳变、出膛快临靶慢、终点 = 命中点、弹体朝向贴着弹道；气泡不在弹道上时下坠 = 6px 且不上拱；`ActorView` 中心锚定与最近邻过滤 |
 | `test_save_store.gd` | 往返、损坏文件返回 `{}`、`erase` |
 | `test_assets.gd` | 三套字体对数据与脚本中所有**会显示的** CJK 字符都有字形（扫描 `.gd` 时忽略注释——`#` 之后的内容，`#` 在字符串内的情况除外；`ui_bold`/`kai` 必须全覆盖；`title` 允许缺 `assets/fonts/coverage.json` 里 `title_missing` 列出的、源字体本身没有的字）；`ui_bold` 覆盖全部拼音带调字母与 ASCII；所有贴图/图标/精灵/音效/音乐文件存在且能 `load`；**语音覆盖**：题库每个字的 `audio_key` 都在 `manifest.chars` 里，全部提示 key（每字 × 每步骤 × 错误选项 × level 1/2 + 主动提示 + UI 语音 + 称赞语）都在 `manifest.lines` 里且文件存在 |
 | `test_export_safety.gd` | 运行时脚本（`scripts/` 下，`save_store.gd` 除外）不得出现 `FileAccess.file_exists` 或 `DirAccess.open("res://`（导出后脚本/图片/音频/字体会被编译或重映射，原路径不存在）；`load()` 能解析题库与出题脚本 |

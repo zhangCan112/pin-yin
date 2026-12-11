@@ -103,6 +103,8 @@ var _disp := Vector2(200, 200)      # 显示尺寸（贴图缺失时的色块尺
 var _fit := "width"                 # "width"：按显示宽定缩放；"height"：按显示高
 var _fb_color := Color(0.4, 0.7, 0.3)
 var _label := ""
+var _centered := false              # 原点在贴图中心（飞行物用）；默认在底边中点
+var _nearest := false               # 最近邻过滤（像素风小精灵放大/旋转时保持硬边）
 
 var _shadow_enabled := false        # 接地阴影（画在本体之下，跟随位移）
 var _shadow_width_ratio := 0.72     # 阴影宽 = 显示宽 × 比例
@@ -120,7 +122,7 @@ func setup(tex_name: String, disp_w: float, disp_h: float, fit: String,
 	set_tex(tex_name)
 
 
-## 换贴图（状态切换）；保持当前显示基准（宽或高）与底边中点锚定。
+## 换贴图（状态切换）；保持当前显示基准（宽或高）与锚点（底边中点 / 中心）不变。
 func set_tex(tex_name: String) -> void:
 	_tex_name = tex_name
 	var tex := load_tex(tex_name)
@@ -132,14 +134,43 @@ func set_tex(tex_name: String) -> void:
 		if _sprite == null:
 			_sprite = Sprite2D.new()
 			_sprite.centered = false
+			_sprite.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST if _nearest
+					else CanvasItem.TEXTURE_FILTER_PARENT_NODE)
 			add_child(_sprite)
 			queue_redraw()  # 色块退场
 		_sprite.texture = tex
 		var s := _disp.x / tex.get_width() if _fit == "width" else _disp.y / tex.get_height()
 		_sprite.scale = Vector2(s, s)
-		_sprite.offset = Vector2(-tex.get_width() * 0.5, -tex.get_height())
+		_sprite.offset = _tex_offset(tex.get_width(), tex.get_height())
 		_sprite.visible = true
 	queue_redraw()
+
+
+## 让原点落在贴图中心（默认是底边中点）。飞行物用：position 就是弹体中心，
+## 弹道起点 / 命中点 / 气泡避让都按中心算。
+func set_center_anchored(on: bool) -> void:
+	if _centered == on:
+		return
+	_centered = on
+	if _sprite != null:
+		var tex := _sprite.texture
+		if tex != null:
+			_sprite.offset = _tex_offset(tex.get_width(), tex.get_height())
+	queue_redraw()
+
+
+## 像素风小精灵用最近邻过滤（默认跟随父节点的线性过滤）
+func set_nearest_filter(on := true) -> void:
+	_nearest = on
+	if _sprite != null:
+		_sprite.texture_filter = (CanvasItem.TEXTURE_FILTER_NEAREST if on
+				else CanvasItem.TEXTURE_FILTER_PARENT_NODE)
+
+
+## 贴图左上角相对原点的偏移：centered=false 时原点在底边中点，true 时在中心
+func _tex_offset(tex_w: int, tex_h: int) -> Vector2:
+	return (Vector2(-tex_w * 0.5, -tex_h * 0.5) if _centered
+			else Vector2(-tex_w * 0.5, -tex_h))
 
 
 func has_tex() -> bool:
@@ -174,7 +205,13 @@ func display_size() -> Vector2:
 	return _disp
 
 
-## 归一化锚点 → 局部坐标（原点 = 底边中点）
+## 显示包围盒的几何中心（局部坐标）。与 anchor_point 不同：不看 sprites.json 的
+## hand / muzzle 锚点——那些是"手 / 炮口"，可能偏在身体一侧。
+func center_point() -> Vector2:
+	return Vector2(0.0, (0.5 - _origin_y()) * display_size().y)
+
+
+## 归一化锚点 → 局部坐标（原点 = 底边中点；set_center_anchored(true) 后 = 中心）
 func anchor_point(nx: float, ny: float) -> Vector2:
 	var meta: Dictionary = sprite_meta().get(_tex_name, {})
 	var anchors: Dictionary = meta.get("anchors", {})
@@ -185,9 +222,16 @@ func anchor_point(nx: float, ny: float) -> Vector2:
 		if tex != null:
 			var s := _disp.x / tex.get_width() if _fit == "width" else _disp.y / tex.get_height()
 			pt = Vector2((float(a[0]) - 0.5) * tex.get_width(), (float(a[1]) - 1.0) * tex.get_height()) * s
+			if _centered:
+				pt.y += tex.get_height() * s * 0.5
 			return pt
-	pt = Vector2((nx - 0.5) * _disp.x, (ny - 1.0) * _disp.y)
+	pt = Vector2((nx - 0.5) * _disp.x, (ny - _origin_y()) * _disp.y)
 	return pt
+
+
+## 原点在显示高度的哪个比例处：底边中点 = 1.0，中心 = 0.5
+func _origin_y() -> float:
+	return 0.5 if _centered else 1.0
 
 
 func _draw() -> void:
@@ -214,8 +258,8 @@ func _draw_contact_shadow() -> void:
 
 
 func _draw_fallback_block() -> void:
-	# 降级：带名字的色块（底边中点锚定）
-	var rect := Rect2(Vector2(-_disp.x * 0.5, -_disp.y), _disp)
+	# 降级：带名字的色块（锚定在底边中点 / 中心）
+	var rect := Rect2(Vector2(-_disp.x * 0.5, -_disp.y * _origin_y()), _disp)
 	draw_rect(rect, _fb_color)
 	draw_rect(rect, AppTheme.fade(Color(0, 0, 0), 0.25), false, 3.0)
 	var f := AppTheme.font_ui()

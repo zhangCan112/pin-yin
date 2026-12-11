@@ -1,7 +1,8 @@
 class_name BattleStage
 extends Control
 ## 战斗舞台（TECH_SPEC_B §5.3）：上半屏。world 层（背景/演员/特效，屏幕震动只偏移它）+ hud 层。
-## 贴图缺失一律降级（色块 + 名字）；动画时长按 §5.3 预算；set_reduced_motion 可关闭震动/漂浮/脉冲。
+## 贴图缺失一律降级（色块 + 名字）；动画时长按 §5.3 预算；
+## set_reduced_motion 可关闭震动/漂浮/脉冲，以及开炮的后仰、硝烟和完美暴击的顿帧。
 
 signal fire_impacted
 signal attack_anim_done
@@ -16,6 +17,12 @@ const GROUND_H := 46
 const PANEL_HEIGHT := 330
 
 const FIRE_TIME := 0.35          # 开炮到命中
+const HIT_STOP := 0.07           # 完美暴击命中顿帧（减少动态时无）
+const SHELL_SAG := 6.0           # 炮弹默认下坠量（px，≤12）
+const SHELL_CLEAR := 10.0        # 从气泡下方经过时，弹体中心离气泡底边线的余量（px）
+const SHELL_DIP_RUN := 150.0     # 出膛后压到气泡下方所需的过渡距离（px）
+const SHELL_RISE_RUN := 300.0    # 临靶前回平到敌人身上的过渡距离上限（px）
+const SHELL_AIM_DROP := 14.0     # 命中点最多低于炮口水平线这么多（px）：弹道走平，不从下往上挑
 const HURT_TIME := 0.25          # 敌人受击
 const ATTACK_TIME := 0.55        # 敌人反击
 const DEFEAT_TIME := 1.1         # 敌人倒地
@@ -48,6 +55,11 @@ var _throw_tex := "rock"
 var _shell: ActorView
 var _throwable: ActorView
 var _flash: MuzzleFlash
+var _shell_trail: ShellTrail = null   # 在飞的炮弹尾焰（画在炮弹之下）
+var _shell_prev := Vector2.ZERO       # 炮弹上一帧位置（尾焰按走过的距离落点）
+var _shell_dir := Vector2.RIGHT       # 炮弹当前朝向（命中火花往回溅）
+var _shell_aim := Vector2.ZERO        # 本发的命中点（出膛时定，命中时沿用）
+var _shell_flash: HitFlash = null     # 本发的命中闪光星（爆开时提到最上层）
 
 var _enemy_bar: HpBar
 var _player_bar: HpBar
@@ -110,8 +122,12 @@ func setup() -> void:
 	_enemy.setup(_enemy_id + "_idle", 200, 290, "height", Color("5f8a3a"), "僵尸王")
 	world.add_child(_enemy)
 
+	# 炮弹：像素精灵（最近邻过滤）、按弹体中心锚定——position 就是弹心，
+	# 弹道、命中点、气泡避让都按中心算
 	_shell = ActorView.new()
-	_shell.setup("shell", 48, 24, "width", Color("d8d2c2"), "shell")
+	_shell.setup("shell", 68, 32, "width", Color("d8d2c2"), "shell")
+	_shell.set_center_anchored(true)
+	_shell.set_nearest_filter()
 	_shell.visible = false
 	world.add_child(_shell)
 
@@ -265,9 +281,9 @@ func reveal_button() -> Control:
 # ---------- 动画 ----------
 
 ## 开炮：支持三档演出
-## - 普通（clean=false）：紧凑轻击
+## - 普通（clean=false）：炮口焰 + 硝烟 + 火花尾焰 + 命中闪光，紧凑轻击
 ## - 完美暴击（clean=true, finisher=false）：蓄力前摇 + 金色炮弹 + 顿帧/冲击波/强震屏
-## - 终结技（finisher=true）：《黄金太阳》风格压暗 + 蓄力光球 + 超级光束 + 大爆炸
+## - 终结技（finisher=true）：《黄金太阳》风格压暗 + 蓄力光球 + 超级光束/流星/天雷/光柱 + 大爆炸
 func play_fire(clean: bool = false, finisher: bool = false) -> void:
 	if _state == "fire":
 		return
@@ -307,20 +323,19 @@ func _play_crit_fire() -> void:
 func _launch_shell(crit: bool) -> void:
 	var audio := get_node_or_null(^"/root/Audio")
 	if audio != null:
-		audio.call("play_sfx", "fire")
+		audio.call("play_sfx", "fire", 0.0, 0.05)
 		if crit:
 			audio.call("play_sfx", "combo", -2.0)
 	var muzzle := _tank_global(_tank.anchor_point(0.93, 0.42))
-	var target := _enemy_global(_enemy.anchor_point(0.5, 0.45))
 	# 炮弹不得穿过汉字气泡：出发点落在气泡横向范围内时压到气泡底边以下
 	if _in_bubble_x(muzzle.x):
 		muzzle.y = maxf(muzzle.y, _bubble_bottom_limit())
+	var target := _shell_aim_point(muzzle.y)
+	_shell_aim = target
 
-	# 炮口闪光 + 换开火贴图 + 后坐
-	_flash.position = muzzle
-	_flash.visible = true
-	_flash.scale = Vector2(1.4, 1.4) if crit else Vector2.ONE
-	_flash.fire()
+	# 炮口焰 + 换开火贴图 + 后坐
+	_flash.position = muzzle + Vector2(12.0, 0.0)
+	_flash.fire(crit)
 	_tank.set_tex("tank_fire")
 	var recoil_dist := 16.0 if crit else 10.0
 	var recoil := create_tween()
@@ -331,14 +346,36 @@ func _launch_shell(crit: bool) -> void:
 	recoil.tween_callback(func() -> void:
 		if _state == "fire":
 			_tank.set_tex("tank_idle"))
+	if not _reduced:
+		# 车体绕底边中点后仰 ≤1.5° 再落回（悬挂吃住后坐力）+ 炮口硝烟 + 轻震
+		var pitch := create_tween()
+		pitch.tween_property(_tank, "rotation", -0.022 if crit else -0.014, 0.06)\
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		pitch.tween_property(_tank, "rotation", 0.0, 0.24)\
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_muzzle_smoke(muzzle, crit)
+		_shake_world(3.0 if crit else 2.0, 0.1)
 
-	# 炮弹：完美暴击时放大并泛金光
+	# 炮弹：出膛瞬间沿弹道拉长再回弹；完美暴击放大、泛金光、尾焰更粗
+	var base := 1.45 if crit else 1.0
+	var arc := _shell_arc(muzzle, target, base)
 	_shell.visible = true
 	_shell.position = muzzle
-	_shell.scale = Vector2(1.45, 1.45) if crit else Vector2.ONE
+	_shell.rotation = 0.0
 	_shell.modulate = Color(1.35, 1.2, 0.55) if crit else Color.WHITE
+	_shell.scale = Vector2(base * 1.28, base * 0.78)
+	var stretch := create_tween()
+	stretch.tween_property(_shell, "scale", Vector2(base, base), 0.1)\
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	var trail := ShellTrail.new()
+	world.add_child(trail)
+	world.move_child(trail, _shell.get_index())  # 尾焰画在炮弹之下
+	trail.setup(_shell.display_size().x * base * 0.5, crit, _reduced)
+	_shell_trail = trail
+	_shell_prev = muzzle
+	_shell_dir = Vector2.RIGHT
 	var tw := create_tween()
-	tw.tween_method(_shell_step.bind(muzzle, target), 0.0, 1.0, FIRE_TIME)
+	tw.tween_method(_shell_step.bind(muzzle, target, arc), 0.0, 1.0, FIRE_TIME)
 	tw.tween_callback(_on_shell_impact)
 
 
@@ -585,12 +622,79 @@ func _finisher_solar_pillar() -> void:
 		_finish_finisher_climax(target, [Color("ffd24a"), Color("fff3b0"), Color("ff9e2c")], Color(1.0, 0.96, 0.8)))
 
 
-func _shell_step(k: float, from: Vector2, to: Vector2) -> void:
-	var p := from.lerp(to, k)
-	p.y += sin(k * PI) * 12.0  # 轻微下坠，不上拱
-	if _in_bubble_x(p.x) and p.y < _bubble_bottom_limit():
-		p.y = _bubble_bottom_limit()
+## 弹道推进：出膛快、临靶略减速（1.3 → 0.7 倍平均速度，总时长仍是 FIRE_TIME），
+## 弹体朝向弹道切线，尾焰沿走过的路径落点。
+func _shell_step(t: float, from: Vector2, to: Vector2, arc: Dictionary) -> void:
+	var k := minf(1.0, 1.3 * t - 0.3 * t * t)
+	var p := _shell_path(k, from, to, arc)
+	var dir := _shell_path(minf(k + 0.03, 1.0), from, to, arc) - p
+	if dir.length() > 0.01:
+		_shell_dir = dir.normalized()
 	_shell.position = p
+	_shell.rotation = _shell_dir.angle()
+	if _shell_trail != null and is_instance_valid(_shell_trail):
+		_shell_trail.follow(_shell_prev, p, _shell_dir)
+	_shell_prev = p
+
+
+## 命中点：敌人身体中线偏左（朝坦克一侧）约 1/5 身宽处——炮弹碰到身体就炸，不穿到正中。
+## 个子高的敌人不瞄正中：命中点最多低于炮口水平线 SHELL_AIM_DROP，弹道走平、不从下往上挑。
+func _shell_aim_point(muzzle_y: float) -> Vector2:
+	var center := _enemy.position + _enemy.center_point()
+	return Vector2(center.x - _enemy.display_size().x * 0.2,
+			maxf(center.y, muzzle_y + SHELL_AIM_DROP))
+
+
+## 弹道上的一点：直线插值 + 平滑下坠（arc 见 _shell_arc）。不上拱。
+func _shell_path(k: float, from: Vector2, to: Vector2, arc: Dictionary) -> Vector2:
+	var x := lerpf(from.x, to.x, k)
+	var y := lerpf(from.y, to.y, k) + float(arc.get("amp", 0.0)) * _dip_window(x, arc)
+	return Vector2(x, y)
+
+
+## 弹道下坠：坦克恒在左、炮弹向右飞。直线弹道被汉字气泡挡住时，压到
+## "弹体中心 ≥ 气泡底边线 + 余量"再从下方通过，没挡住时只轻微下坠（SHELL_SAG）。
+## 余量按弹体实际大小算（scale 是弹体放大倍数：完美暴击更大，要多让几像素）。
+## 下坠量乘一个平滑窗口——出膛后 SHELL_DIP_RUN 内压下去、气泡横向范围（两端各让出
+## 半个弹长）内保持、临靶前回平，全程连续不跳变。
+## 返回 {x0, x1, x2, x3, amp}：窗口在 x0→x1 升到 1、x1..x2 保持、x2→x3 降回 0。
+func _shell_arc(from: Vector2, to: Vector2, scale := 1.0) -> Dictionary:
+	var span := to.x - from.x
+	if span < 1.0:
+		return {}
+	var amp := SHELL_SAG
+	var size := _shell.display_size() * scale
+	var half_len := size.x * 0.5
+	if _bubble != null and is_instance_valid(_bubble):
+		var bx0 := _bubble.position.x - 8.0 - half_len
+		var bx1 := _bubble.position.x + _bubble.size.x + 8.0 + half_len
+		if bx1 > from.x and bx0 < to.x:
+			# 过渡段至少留 40px，免得出膛点就是窗口全高（炮弹凭空低一截）
+			bx0 = clampf(bx0, from.x + 40.0, to.x)
+			bx1 = clampf(bx1, bx0, to.x)
+			var y0 := lerpf(from.y, to.y, (bx0 - from.x) / span)
+			var y1 := lerpf(from.y, to.y, (bx1 - from.x) / span)
+			var need := _bubble_bottom_limit() + SHELL_CLEAR + maxf(0.0, size.y * 0.5 - 12.0) \
+					- minf(y0, y1)
+			var w := {"x0": maxf(from.x, bx0 - SHELL_DIP_RUN), "x1": bx0,
+					"x2": bx1, "x3": minf(to.x, bx1 + SHELL_RISE_RUN)}
+			# 过渡段被出膛点截短时窗口在气泡边缘不足 1，按比例加大下坠量补足
+			var wmin := minf(_dip_window(bx0, w), _dip_window(bx1, w))
+			amp = maxf(amp, need / maxf(wmin, 0.15))
+			w["amp"] = amp
+			return w
+	return {"x0": from.x, "x1": from.x + span * 0.12, "x2": to.x - span * 0.16,
+			"x3": to.x - span * 0.05, "amp": amp}
+
+
+func _dip_window(x: float, w: Dictionary) -> float:
+	return _smooth01(float(w.get("x0", 0.0)), float(w.get("x1", 0.0)), x) \
+			* (1.0 - _smooth01(float(w.get("x2", 0.0)), float(w.get("x3", 0.0)), x))
+
+
+static func _smooth01(e0: float, e1: float, x: float) -> float:
+	var t := clampf((x - e0) / maxf(e1 - e0, 0.001), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
 
 
 func _throw_step(k: float, from: Vector2, to: Vector2) -> void:
@@ -618,14 +722,38 @@ func _on_shell_impact() -> void:
 	_shell.visible = false
 	_shell.scale = Vector2.ONE
 	_shell.modulate = Color.WHITE
+	_shell.rotation = 0.0
+	if _shell_trail != null and is_instance_valid(_shell_trail):
+		_shell_trail.stop()  # 剩下的尾焰自己淡完
+	_shell_trail = null
 	if _state == "fire":
 		_state = ""
 	var crit := _shot_clean
+	var target := _shell_aim
 	var audio := get_node_or_null(^"/root/Audio")
 	if audio != null:
 		audio.call("play_sfx", "explode", 1.0 if crit else 0.0)
 		audio.call("play_sfx", "hit", 1.0 if crit else 0.0)
-	var target := _enemy_global(_enemy.anchor_point(0.5, 0.45))
+	# 命中瞬间：闪光星 + 敌人受击帧亮白定格；完美暴击先顿帧 HIT_STOP 再爆开
+	var flash := HitFlash.new()
+	flash.position = target
+	world.add_child(flash)
+	_shell_flash = flash
+	var stop := HIT_STOP if crit and not _reduced else 0.0
+	flash.play(stop, 0.16 if crit else 0.12, 1.5 if crit else 1.0)
+	_enemy.set_tex(_enemy_id + "_hurt")
+	_enemy.modulate = Color(1.9, 1.8, 1.2) if crit else Color(1.6, 1.6, 1.6)
+	if stop > 0.0:
+		var hold := create_tween()
+		hold.tween_interval(stop)
+		hold.tween_callback(_shell_hit.bind(target, crit))
+	else:
+		_shell_hit(target, crit)
+
+
+## 命中爆开：方块碎屑 + 回溅火花（+ 完美暴击的冲击波环 / 强震屏）、敌人后仰，最后通知调用方。
+## 与 _on_shell_impact 分开，是为了完美暴击能"先定格、再爆开"（顿帧）。
+func _shell_hit(target: Vector2, crit: bool) -> void:
 	if crit:
 		var colors := _palette().duplicate()
 		colors.append(Color("ffd24a"))
@@ -638,9 +766,11 @@ func _on_shell_impact() -> void:
 		_burst(target, _palette(), 22, 220.0, Vector2(2.0, 4.2), 0.65)
 		if not _reduced:
 			_shake_world(5.0, 0.18)
-	# 敌人受击：hurt 贴图 + 后仰 + 亮闪 + 完美暴击时挤压形变
-	_enemy.set_tex(_enemy_id + "_hurt")
-	_enemy.modulate = Color(1.9, 1.8, 1.2) if crit else Color(1.6, 1.6, 1.6)
+	_hit_sparks(target, crit)
+	# 闪光星盖在碎屑和火花之上（命中那一眼先看到白光）
+	if _shell_flash != null and is_instance_valid(_shell_flash):
+		world.move_child(_shell_flash, world.get_child_count() - 1)
+	# 敌人受击：后仰回位 + 亮闪退去 + 完美暴击时挤压形变
 	var knock := 24.0 if crit else 14.0
 	var tw := create_tween()
 	tw.tween_property(_enemy, "position:x", _enemy_base.x + knock, 0.08)\
@@ -659,6 +789,30 @@ func _on_shell_impact() -> void:
 			_enemy.set_tex(_enemy_id + "_idle"))
 	# 命中瞬间通知（调用方先 await 再触发本函数所在的回调链）
 	fire_impacted.emit.call_deferred()
+
+
+## 命中火花：小亮方块大多朝回程方向溅开（像被敌人弹回来），少数四散
+func _hit_sparks(pos: Vector2, crit: bool) -> void:
+	var sparks := PixelBits.new()
+	sparks.setup([Color("fff4d6"), Color("ffd24a")], [Color("f5a623")],
+			Vector2(0.14, 0.26), Vector2(4.0, 8.0), Vector2(1.0, 3.0), 500.0, 1.5, 0.3)
+	world.add_child(sparks)
+	var n := 18 if crit else 12
+	if _reduced:
+		n = maxi(4, n / 2)
+	sparks.burst(pos, -_shell_dir, 1.0, n, Vector2(260.0, 620.0))
+	sparks.burst(pos, -_shell_dir, PI, maxi(2, n / 3), Vector2(80.0, 260.0))
+
+
+## 炮口硝烟：几团浅灰方块朝斜上方飘散、变大、淡去（画在坦克之下）
+func _muzzle_smoke(muzzle: Vector2, crit: bool) -> void:
+	var smoke := PixelBits.new()
+	smoke.setup([Color("fbf8f0")], [Color("d9d3c7")], Vector2(0.38, 0.55),
+			Vector2(12.0, 16.0), Vector2(22.0, 30.0), -60.0, 2.5, 0.2, Vector2(0.7, 0.9))
+	world.add_child(smoke)
+	world.move_child(smoke, _tank.get_index())
+	smoke.burst(muzzle + Vector2(14.0, -6.0), Vector2(0.6, -1.0).normalized(), 0.8,
+			10 if crit else 7, Vector2(60.0, 150.0) if crit else Vector2(50.0, 120.0))
 
 
 func _spawn_ring(pos: Vector2, col: Color, max_r: float, dur: float) -> void:
@@ -941,28 +1095,297 @@ func _notification(what: int) -> void:
 
 # ---------- 内部类 ----------
 
-## 炮口光斑（程序画：光核 + 放射线），显示 0.12s 后自动隐藏
+## 炮口焰（像素风：白炽方核 + 金色十字 + 橙色斜刺，朝炮管方向更长）。
+## fire() 后瞬间炸开、DUR 秒内淡出并自动隐藏；节点复用，位置由调用方设。
 class MuzzleFlash:
 	extends Node2D
 
-	func fire() -> void:
-		visible = true
+	const DUR := 0.13
+	var _age := 0.0
+	var _big := false       # 完美暴击：更大更亮
+
+	func fire(big := false) -> void:
+		_big = big
+		_age = 0.0
 		scale = Vector2.ONE
 		modulate = Color.WHITE
-		var tw := create_tween()
-		tw.tween_property(self, "scale", Vector2(1.5, 1.5), 0.05)
-		tw.parallel().tween_property(self, "modulate:a", 0.0, 0.12)
-		tw.tween_callback(func() -> void: visible = false)
+		visible = true
+		set_process(true)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not visible:
+			set_process(false)
+			return
+		_age += delta
+		if _age >= DUR:
+			visible = false
+			set_process(false)
+			return
+		queue_redraw()
 
 	func _draw() -> void:
-		var gold := AppTheme.color("gold")
-		var white := Color(1, 1, 0.92)
-		draw_circle(Vector2.ZERO, 13.0, white)
-		draw_circle(Vector2.ZERO, 20.0, AppTheme.fade(gold, 0.65))
-		for i in 7:
-			var ang := TAU * float(i) / 7.0 + 0.3
-			var dir := Vector2(cos(ang), sin(ang))
-			draw_line(dir * 14.0, dir * 30.0, AppTheme.fade(gold, 0.8), 4.0, true)
+		var k := clampf(_age / DUR, 0.0, 1.0)
+		var m := 1.6 if _big else 1.0
+		var open := minf(1.0, k / 0.25)            # 前 1/4 炸开
+		var a := 1.0 - smoothstep(0.25, 1.0, k)    # 后 3/4 淡出
+		var orange := AppTheme.fade(Color("ffb347") if _big else Color("f5a623"), a)
+		var gold := AppTheme.fade(Color("ffe27a") if _big else Color("ffd24a"), a)
+		var white := AppTheme.fade(Color(1.0, 0.97, 0.88), a)
+		var reach := Px.snap((44.0 + 16.0 * open) * m)    # 前向主刺
+		var side := Px.snap((20.0 + 12.0 * open) * m)     # 上下副刺
+		var th := Px.snap(maxf(4.0, (16.0 - 8.0 * open) * m))
+		var core := Px.snap(maxf(4.0, (24.0 - 12.0 * open) * m))
+		# 尾端（炮管里）只留一小截
+		Px.star(self, -12.0 * m, reach, side, th, core, Px.snap((26.0 + 18.0 * open) * m),
+				orange, gold, white)
+
+
+## 命中闪光：像素四芒星（白核 + 金十字 + 橙色斜刺）。先定格 hold 秒（顿帧用），
+## 再炸开淡出，结束后自毁。
+class HitFlash:
+	extends Node2D
+
+	var _age := 0.0
+	var _hold := 0.0
+	var _dur := 0.12
+	var _m := 1.0
+
+	func play(hold: float, dur: float, m := 1.0) -> void:
+		_hold = maxf(0.0, hold)
+		_dur = maxf(0.04, dur)
+		_m = m
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= _hold + _dur:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		var k := clampf((_age - _hold) / _dur, 0.0, 1.0)
+		var e := 1.0 - (1.0 - k) * (1.0 - k)     # 先快后慢地炸开
+		var a := 1.0 - k * k
+		var orange := AppTheme.fade(Color("f5a623"), a)
+		var gold := AppTheme.fade(Color("ffd24a"), a)
+		var white := AppTheme.fade(Color(1.0, 0.97, 0.88), a)
+		var arm := Px.snap((18.0 + 34.0 * e) * _m)
+		var th := Px.snap(maxf(4.0, (12.0 - 8.0 * e) * _m))
+		var core := Px.snap(maxf(4.0, (22.0 - 14.0 * e) * _m))
+		Px.star(self, -arm, arm, arm, th, core, Px.snap((24.0 + 26.0 * e) * _m),
+				orange, gold, white)
+
+
+## 像素特效的共用画法
+class Px:
+	## 长度吸附到 4px 网格（最小 4），保持像素画的硬边
+	static func snap(v: float) -> float:
+		return maxf(4.0, floorf(v / 4.0) * 4.0)
+
+	## 像素星芒：橙色斜刺 + 金色十字 + 白炽方核。十字横向两端到 x_min（负）/ x_max，
+	## 纵向 ±side；th 是十字臂厚、core 是方核边长、diag 是斜刺伸出的长度
+	static func star(ci: CanvasItem, x_min: float, x_max: float, side: float, th: float,
+			core: float, diag: float, orange: Color, gold: Color, white: Color) -> void:
+		# 斜刺：沿四条对角线排出去、越远越小的方块（像素画里 45° 的尖刺只能这样画）
+		var step := diag / 3.2
+		var d := step * 0.7
+		var s := th
+		for i in 3:
+			for sx in [-1.0, 1.0]:
+				for sy in [-1.0, 1.0]:
+					ci.draw_rect(Rect2(floorf(sx * d - s * 0.5), floorf(sy * d - s * 0.5), s, s), orange)
+			d += step
+			s = maxf(4.0, floorf(s * 0.62))
+		# 十字（橙底金心）
+		ci.draw_rect(Rect2(x_min - th, -th * 0.5, x_max - x_min + th * 2.0, th), orange)
+		ci.draw_rect(Rect2(-th * 0.5, -side, th, side * 2.0), orange)
+		ci.draw_rect(Rect2(x_min * 0.5 - th * 0.5, -th * 0.25, (x_max - x_min) * 0.5 + th, th * 0.5), gold)
+		ci.draw_rect(Rect2(-th * 0.25, -side * 0.7, th * 0.5, side * 1.4), gold)
+		ci.draw_rect(Rect2(-core * 0.5, -core * 0.5, core, core), white)
+
+
+## 像素碎屑组：一个节点自管理全部小方块（每帧一次 _draw，Web 上开销最小）。
+## burst() 一次性扇形喷出（命中火花 / 炮口硝烟）；start_trail() + follow() 沿路径按
+## 走过的距离等距落点（尾焰）。每粒按寿命从 size0 缩到 size1、从起始色变到结束色，
+## 最后一段淡出。不再生成且碎屑清空后自行 queue_free。
+class PixelBits:
+	extends Node2D
+
+	var _bits: Array = []          # {p, v, age, life, s0, s1, c0, c1, a}
+	var _c0: Array = []            # 起始色（随机取）
+	var _c1: Array = []            # 结束色（随机取；空 = 不变色）
+	var _life := Vector2(0.2, 0.3)
+	var _size0 := Vector2(6.0, 8.0)
+	var _size1 := Vector2(2.0, 3.0)
+	var _grav := 0.0
+	var _drag := 0.0
+	var _fade := 0.4               # 寿命走过这一比例后开始线性淡出
+	var _alpha := Vector2(0.85, 1.0)
+	var _step := 0.0               # > 0：尾焰模式，按走过的距离等距生成
+	var _per_step := 1
+	var _carry := 0.0
+	var _active := false           # 尾焰还在跟随
+
+	## life / size0 / size1 / alpha 是 (最小, 最大)；grav 重力（负 = 上飘）、drag 速度衰减
+	func setup(colors: Array, colors_end: Array, life: Vector2, size0: Vector2, size1: Vector2,
+			grav := 0.0, drag := 0.0, fade_from := 0.4, alpha := Vector2(0.85, 1.0)) -> void:
+		_c0 = colors
+		_c1 = colors_end
+		_life = life
+		_size0 = size0
+		_size1 = size1
+		_grav = grav
+		_drag = drag
+		_fade = clampf(fade_from, 0.0, 0.99)
+		_alpha = alpha
+
+	## 一次性喷出 count 粒：以 dir 为轴、±spread 弧度内随机方向，速度在 speed 范围内
+	func burst(pos: Vector2, dir: Vector2, spread: float, count: int, speed: Vector2) -> void:
+		var axis := dir.angle()
+		for i in maxi(1, count):
+			var ang := axis + randf_range(-spread, spread)
+			_spawn(pos, Vector2.from_angle(ang) * randf_range(speed.x, speed.y))
+
+	## 尾焰模式：之后每调一次 follow()，都沿 from→to 每 step 像素落 per_step 粒
+	func start_trail(step: float, per_step := 1) -> void:
+		_step = maxf(2.0, step)
+		_per_step = maxi(1, per_step)
+		_active = true
+
+	func follow(from: Vector2, to: Vector2, vel: Vector2, jitter: float) -> void:
+		if _step <= 0.0 or not _active:
+			return
+		var dist := from.distance_to(to)
+		if dist < 0.01:
+			return
+		var t := _carry
+		while t < dist:
+			var at := from.lerp(to, t / dist)
+			for i in _per_step:
+				var off := Vector2(randf_range(-jitter, jitter), randf_range(-jitter, jitter))
+				_spawn(at + off, vel + off * 3.0)
+			t += _step
+		_carry = t - dist
+
+	func stop() -> void:
+		_active = false
+
+	func _spawn(pos: Vector2, vel: Vector2) -> void:
+		var c1: Variant = null
+		if _c1.size() > 0:
+			c1 = _c1[randi() % _c1.size()]
+		_bits.append({
+			"p": pos, "v": vel,
+			"age": 0.0, "life": randf_range(_life.x, _life.y),
+			"s0": randf_range(_size0.x, _size0.y), "s1": randf_range(_size1.x, _size1.y),
+			"c0": _c0[randi() % _c0.size()], "c1": c1,
+			"a": randf_range(_alpha.x, _alpha.y),
+		})
+
+	func _process(delta: float) -> void:
+		if _bits.is_empty():
+			if not _active:
+				queue_free()
+			return
+		var i := _bits.size() - 1
+		while i >= 0:
+			var b: Dictionary = _bits[i]
+			b["age"] = float(b["age"]) + delta
+			if float(b["age"]) >= float(b["life"]):
+				_bits.remove_at(i)
+			else:
+				var v: Vector2 = b["v"]
+				v.y += _grav * delta
+				if _drag > 0.0:
+					v *= maxf(0.0, 1.0 - _drag * delta)
+				b["v"] = v
+				b["p"] = (b["p"] as Vector2) + v * delta
+			i -= 1
+		queue_redraw()
+
+	func _draw() -> void:
+		for b_v in _bits:
+			var b: Dictionary = b_v
+			var k := float(b["age"]) / float(b["life"])
+			var s := maxf(2.0, floorf(lerpf(float(b["s0"]), float(b["s1"]), k)))
+			var col: Color = b["c0"]
+			if b["c1"] != null:
+				col = col.lerp(b["c1"] as Color, k)
+			var a := float(b["a"])
+			if k > _fade:
+				a *= 1.0 - (k - _fade) / (1.0 - _fade)
+			col.a = a
+			# 位置取整：像素方块不糊
+			var p: Vector2 = b["p"]
+			draw_rect(Rect2(floorf(p.x - s * 0.5), floorf(p.y - s * 0.5), s, s), col)
+
+
+## 炮弹尾焰：自带两层碎屑（亮焰 + 烟团），按炮弹走过的距离等距落点。
+## 挂在炮弹所在的父节点里、排在炮弹之前（画在炮弹下面）；follow() 跟随弹体，
+## stop() 之后等碎屑淡完自行销毁。
+class ShellTrail:
+	extends Node2D
+
+	var _flame: PixelBits = null
+	var _smoke: PixelBits = null
+	var _tail := 28.0         # 弹尾到弹体中心的距离
+	var _jitter := 5.0
+	var _on := false
+
+	## tail_half：弹体半长；crit：完美暴击（更粗更金）；reduced：减少动态（只留稀疏亮焰）
+	func setup(tail_half: float, crit: bool, reduced: bool) -> void:
+		_tail = tail_half * 0.86
+		var hot: Array = [Color("fff4d6"), Color("ffd24a")]
+		var cool: Array = [Color("f5a623"), Color("ff7b29")]
+		if crit:
+			hot = [Color("fffbe6"), Color("ffe27a"), Color("ffd24a")]
+			cool = [Color("ffb347"), Color("ff7b29")]
+		_flame = PixelBits.new()
+		_flame.setup(hot, cool, Vector2(0.18, 0.28),
+				Vector2(15.0, 20.0) if crit else Vector2(9.0, 13.0),
+				Vector2(6.0, 8.0) if crit else Vector2(3.0, 5.0), 0.0, 3.0, 0.35)
+		_flame.start_trail(18.0 if reduced else (7.0 if crit else 6.0), 2 if crit else 1)
+		add_child(_flame)
+		_jitter = 4.0 if reduced else (10.0 if crit else 4.0)
+		_on = true
+		if reduced:
+			return
+		_smoke = PixelBits.new()
+		_smoke.setup([Color("ffe9b0")] if crit else [Color("fbf7ee")],
+				[Color("e0c48a")] if crit else [Color("d6d0c4")],
+				Vector2(0.16, 0.26), Vector2(7.0, 10.0), Vector2(14.0, 20.0),
+				-40.0, 1.5, 0.2, Vector2(0.45, 0.65))
+		_smoke.start_trail(22.0 if crit else 26.0)
+		add_child(_smoke)
+
+	## 沿上一帧位置到当前位置的路落点；dir 是弹体朝向
+	func follow(from: Vector2, to: Vector2, dir: Vector2) -> void:
+		if not _on:
+			return
+		var back := -dir * _tail
+		var drift := -dir * 45.0
+		_flame.follow(from + back, to + back, drift, _jitter)
+		if _smoke != null:
+			# 烟团落在尾焰上方一点，往上飘
+			var lift := Vector2(0.0, -9.0)
+			_smoke.follow(from + back + lift, to + back + lift, drift + Vector2(0.0, -28.0), _jitter)
+
+	func stop() -> void:
+		_on = false
+		if _flame != null:
+			_flame.stop()
+		if _smoke != null:
+			_smoke.stop()
+
+	func _process(_delta: float) -> void:
+		if _on:
+			return
+		var flame_gone := _flame == null or not is_instance_valid(_flame)
+		var smoke_gone := _smoke == null or not is_instance_valid(_smoke)
+		if flame_gone and smoke_gone:
+			queue_free()
 
 
 ## 浮起并淡出的文字

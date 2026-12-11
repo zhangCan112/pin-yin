@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from _common import (ROOT, REVIEW_DIR, SPRITES_DIR, as_array, centroid_of, clear_watermark,
-                     cutout_white_bg, ensure_dirs, erode_alpha, from_array, hex_rgb,
+                     cutout_white_bg, dilate1, ensure_dirs, erode_alpha, from_array, hex_rgb,
                      keep_body_components, label_components, print_products, remove_connected_shadow,
                      resize_cap, review_sheet, save_png, save_json, src, trim_bbox)
 
@@ -368,26 +368,48 @@ INK = hex_rgb("#4a2e14")
 
 
 def gen_shell() -> Image.Image:
-    """炮弹（朝右），24×12 稿放大 2 倍 → 48×24。"""
+    """炮弹（朝右），34×16 稿放大 2 倍 → 68×32。
+
+    尖锥金弹头 + 铜弹带 + 钢弹体（上亮下暗）+ 收口弹尾，四周 1 格（2px）深色描边。
+    弹体最粗 12 格（24px），和坦克炮口方块（约 30px）相称；弹体占 x=1..32，
+    上下各留 1 行给描边——贴图中心就是弹体中心（运行时按中心锚定）。
+    每列的半高（中轴线在 7、8 行之间）决定轮廓：弹尾收口、弹体等粗、弹头逐级收尖。
+    """
     c = {
         "o": INK,                       # 描边
         "s": hex_rgb("#9aa1a8"),        # 钢灰
         "l": hex_rgb("#c9d1d9"),        # 高光
         "d": hex_rgb("#6b7178"),        # 暗部
+        "k": hex_rgb("#53585d"),        # 弹尾底
         "p": hex_rgb("#d97a2a"),        # 铜带
+        "P": hex_rgb("#f2a55c"),        # 铜带高光
+        "q": hex_rgb("#a8541a"),        # 铜带暗部
         "y": hex_rgb("#f5c518"),        # 弹尖
+        "Y": hex_rgb("#d99a0c"),        # 弹尖暗部
         "w": hex_rgb("#fff4d6"),        # 尖端高光
     }
-    g = grid_art(24, 12)
-    grect(g, 2, 3, 21, 8, "o")          # 弹体轮廓
-    grect(g, 3, 4, 20, 7, "s")
-    grect(g, 3, 4, 20, 4, "l")          # 上高光
-    grect(g, 3, 7, 20, 7, "d")          # 下暗部
-    grect(g, 5, 5, 7, 7, "l")           # 侧高光条
-    grect(g, 13, 4, 14, 7, "p")         # 铜带
-    grect(g, 17, 4, 20, 7, "y")         # 黄弹尖
-    grect(g, 19, 5, 20, 6, "w")         # 尖端高光
-    grect(g, 22, 5, 22, 6, "w")         # 出膛的弹头亮点
+    light = {"s": "l", "d": "s", "p": "P", "y": "w"}
+    dark = {"s": "d", "d": "k", "p": "q", "y": "Y"}
+    half = np.zeros(34, int)
+    half[1:5] = 4                       # 弹尾（收口）
+    half[5] = 5
+    half[6:23] = 6                      # 弹体 + 铜带
+    half[23:33] = [6, 6, 5, 5, 4, 4, 3, 3, 2, 2]   # 弹头逐级收尖
+    g = grid_art(34, 16)
+    for x in range(1, 33):
+        h = int(half[x])
+        base = "d" if x <= 4 else "s" if x <= 18 else "p" if x <= 22 else "y"
+        rows = list(range(8 - h, 8 + h))
+        n = len(rows)
+        for i, y in enumerate(rows):
+            ch = base
+            if i < n * 0.34:
+                ch = light[base]        # 上 1/3 受光
+            elif i >= n - n * 0.25:
+                ch = dark[base]         # 下 1/4 背光
+            g[y, x] = ch
+    edge = dilate1(g != ".") & (g == ".")
+    g[edge] = "o"
     return gput(g, c, 2)
 
 

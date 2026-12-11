@@ -47,12 +47,12 @@
 ```powershell
 # 运行 / 测试 / 导出 / 局域网服务
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 run
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 test        # 无头单元测试（119 项）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 test        # 无头单元测试（124 项）
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 export      # 导出 Web 包到 build/web
 python tools\web_smoke.py                                                       # Playwright 浏览器冒烟（真实点击一局）
 ```
 
-- 测试覆盖：题库校验、错因分类、提示文案、出题、学习模型、战斗流程、存档、字体与语音覆盖、设置迁移等；退出码 0 = 全过。
+- 测试覆盖：题库校验、错因分类、提示文案、出题、学习模型、战斗流程、炮弹弹道、存档、字体与语音覆盖、设置迁移等；退出码 0 = 全过。
 - 改了游戏后：`godot.ps1 export` 重新导出，平板刷新即可拿到新版本。
 
 目录结构：
