@@ -9,14 +9,28 @@ const GROUND_H := 120
 const TANK_STAND := 4.0   # 坦克底边 = 草地顶边线 + 4px（草皮盖住履带最底部）
 
 const DEMO_START_DELAY := 1.0    # 标题淡入后再开打
-const DEMO_LOOP := 2.6           # 一个回合时长
-const MONSTER_IDS := ["zombie_king", "tnt_golem", "blaze"]
-const MONSTER_THROW := {"zombie_king": "rock", "tnt_golem": "tnt_block", "blaze": "fireball"}
-const MONSTER_COLORS := {
-	"zombie_king": [Color("6f9a3e"), Color("a5d76a")],
-	"tnt_golem": [Color("a56a3e"), Color("e2c179")],
-	"blaze": [Color("f59e2b"), Color("ffd24a")],
+const DEMO_LOOP := 1.9           # 一个回合时长（8 只怪轮番，约 15 秒一轮）
+# 首页怪物群（坦克力战群怪）：x 站位、h 显示高、dy 相对草地顶边的抬高（抬高 + 偏小 = 站得靠后）。
+# 从左到右错落排开，不互相挡脸；顺序即绘制顺序。最左几只不压到今日进度文字
+# （x ≈ 470–805，y ≈ 385–411）：这几只的头顶保持在 y ≥ 412。
+const MONSTER_CROWD := [
+	{"id": "ghost_sword", "name": "幽灵小剑客", "x": 530.0, "h": 145.0, "dy": -30.0, "float": true},
+	{"id": "skeleton_archer", "name": "骷髅弓箭手", "x": 665.0, "h": 180.0, "dy": 0.0},
+	{"id": "slime", "name": "史莱姆", "x": 800.0, "h": 175.0, "dy": -8.0},
+	{"id": "spider", "name": "洞穴蜘蛛", "x": 918.0, "h": 140.0, "dy": -34.0},
+	{"id": "zombie_king", "name": "僵尸王", "x": 1038.0, "h": 190.0, "dy": -8.0},
+	{"id": "drowned_zombie", "name": "溺尸", "x": 1128.0, "h": 175.0, "dy": -38.0},
+	{"id": "bat_dragon", "name": "小蝠龙", "x": 1232.0, "h": 125.0, "dy": -195.0, "float": true},
+	{"id": "blaze", "name": "烈焰人", "x": 1205.0, "h": 180.0, "dy": 0.0},
+]
+# 首页怪的投掷物（与 data/config.json 的 throw 一致）
+const MONSTER_THROW := {
+	"skeleton_archer": "arrow", "spider": "web", "drowned_zombie": "water_ball",
+	"ghost_sword": "ice_shard", "bat_dragon": "magic_orb", "slime": "slime_ball",
+	"zombie_king": "rock", "blaze": "fireball",
 }
+const FLOAT_AMP := 7.0          # 悬浮怪上下漂浮幅度（px）
+const BREATH := 1.03            # 待机呼吸：纵向最大放大比例
 
 var start_button: Button = null
 
@@ -25,6 +39,11 @@ var _hold_btn: HoldButton = null
 var _progress_label: Label = null
 var _actors: Array[ActorView] = []
 var _tank: ActorView = null
+var _monster_ids := {}          # 怪物 ActorView → id（插入顺序 = 绘制顺序）
+var _floaters: Array[ActorView] = []
+var _lift := {}                 # 怪物 ActorView → 相对草地顶线的抬高（后排/悬浮）
+var _float_base := {}           # 悬浮怪 ActorView → 未加漂浮时的站位 y
+var _time := 0.0
 
 var _reduced := false
 var _demo_i := 0                 # 已打出的回合数（决定本次打谁）
@@ -88,12 +107,24 @@ func _build() -> void:
 	_actors = [
 		_make_tank(190),
 		_make_actor("hero_idle", 345, 106, 190, "height", Color(0.3, 0.6, 0.8), "英雄"),
-		_make_actor("zombie_king_idle", 895, 143, 200, "height", Color("5f8a3a"), "僵尸王"),
-		_make_actor("tnt_golem_idle", 1040, 152, 205, "height", Color("8a5a35"), "TNT 傀儡"),
-		_make_actor("blaze_idle", 1178, 164, 190, "height", Color("d97a2b"), "烈焰人"),
 	]
+	# 怪物群：按数组顺序入树 = 绘制顺序（后排 → 悬浮 → 前排），形成纵深
+	for m: Dictionary in MONSTER_CROWD:
+		var id := str(m.get("id", ""))
+		var fb := Color("5f8a3a")
+		var pal: Array = ActorView.dominant_colors(id + "_idle", 1)
+		if not pal.is_empty():
+			fb = pal[0]
+		var actor := _make_actor(id + "_idle", float(m.get("x", 900.0)), float(m.get("h", 180.0)),
+				float(m.get("h", 180.0)), "height", fb, str(m.get("name", "")))
+		_monster_ids[actor] = id
+		_lift[actor] = float(m.get("dy", 0.0))
+		if bool(m.get("float", false)):
+			_floaters.append(actor)
+	_actors.append_array(_monster_ids.keys())
 	_tank = _actors[0]
 	_clamp_actors_right()
+	_start_breathing()
 
 	var bottom := HBoxContainer.new()
 	bottom.name = "BottomRow"
@@ -139,9 +170,10 @@ func _start_demo() -> void:
 
 
 func _demo_fire() -> void:
-	var idx := 2 + _demo_i % MONSTER_IDS.size()
+	# 步长 5 与 8 互质：相邻两回合打的怪隔得开，8 回合正好每只挨一发
+	var monsters := _monster_ids.keys()
+	var monster: ActorView = monsters[(_demo_i * 5 + 2) % monsters.size()]
 	_demo_i += 1
-	var monster := _actors[idx]
 	var muzzle := _tank.position + _tank.anchor_point(0.93, 0.42)
 	_flash.position = muzzle
 	_flash.fire()
@@ -161,7 +193,7 @@ func _demo_impact(monster: ActorView) -> void:
 	_shell.visible = false
 	var id := _monster_id(monster)
 	var center := monster.position + monster.anchor_point(0.5, 0.5)
-	_burst(center, MONSTER_COLORS.get(id, []), 14)
+	_burst(center, ActorView.dominant_colors(id + "_idle", 3), 14)
 	monster.set_tex(id + "_hurt")
 	monster.modulate = Color(1.6, 1.6, 1.6)
 	var base_x := monster.position.x
@@ -218,8 +250,36 @@ func _burst(pos: Vector2, colors: Array, amount: int) -> void:
 
 
 func _monster_id(actor: ActorView) -> String:
-	var i := _actors.find(actor)
-	return MONSTER_IDS[i - 2] if i >= 2 else "zombie_king"
+	return str(_monster_ids.get(actor, "zombie_king"))
+
+
+# ---------- 待机动态（呼吸 / 悬浮）
+
+## 每只怪错开相位做轻微呼吸（以底边中点为轴，纵向 1.0 ↔ 1.03），像活着而不是贴纸
+func _start_breathing() -> void:
+	if _reduced:
+		return
+	var i := 0
+	for actor: ActorView in _monster_ids.keys():
+		var tw := create_tween().set_loops()
+		tw.tween_interval(0.17 * float(i))
+		tw.tween_property(actor, "scale", Vector2(1.0, BREATH), 1.25)\
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tw.tween_property(actor, "scale", Vector2.ONE, 1.25)\
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		i += 1
+	set_process(true)
+
+
+func _process(delta: float) -> void:
+	if _reduced or _floaters.is_empty():
+		return
+	_time += delta
+	var i := 0
+	for actor: ActorView in _floaters:
+		actor.position.y = _float_base.get(actor, actor.position.y) \
+				+ sin(_time * 2.1 + float(i) * 1.7) * FLOAT_AMP
+		i += 1
 
 
 func _make_actor(tex_name: String, x: float, dw: float, dh: float, fit: String,
@@ -272,8 +332,12 @@ func _layout() -> void:
 		var g_top := background.ground_top_y()
 		for i in range(_actors.size()):
 			var actor: ActorView = _actors[i]
-			# 坦克底边略压进草皮（草地顶边线 + 4px），其余角色踩在草地顶边线上
-			actor.position.y = g_top + (TANK_STAND if actor == _tank else 0.0)
+			# 坦克底边略压进草皮（草地顶边线 + 4px），其余角色踩在草地顶边线上；
+			# 后排/悬浮怪按 _lift 抬高（更远 / 悬空）
+			var y := g_top + float(_lift.get(actor, 0.0)) + (TANK_STAND if actor == _tank else 0.0)
+			actor.position.y = y
+			if _floaters.has(actor):
+				_float_base[actor] = y
 			# 站位 x 只在首次布局时记下；之后窗口变化只恢复站位，不跟着位移补间跑偏
 			if not _stand_x.has(i):
 				_stand_x[i] = actor.position.x

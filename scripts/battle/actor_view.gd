@@ -44,6 +44,8 @@ static func dominant_colors(tex_name: String, n: int = 3) -> Array:
 					break
 				for k: String in keys:
 					var c: Color = colors[k]
+					if maxf(c.r, maxf(c.g, c.b)) < 0.38:
+						continue  # 描边 / 暗部：碎块发黑不好看
 					if no_grey and maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.12:
 						continue
 					var close := false
