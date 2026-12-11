@@ -1,0 +1,18 @@
+{
+  "game_title": "拼音坦克大战",
+  "enemies": [
+    {"id": "zombie_king", "name": "僵尸王", "hp": 4},
+    {"id": "tnt_golem", "name": "TNT 傀儡", "hp": 4},
+    {"id": "blaze", "name": "烈焰人", "hp": 5}
+  ],
+  "player_hp": 100,
+  "damage_per_error": 10,
+  "repair_every_clean_streak": 3,
+  "repair_amount": 20,
+  "daily_session_target": 2,
+  "listen_wave": 2,
+  "listen_chance": 0.5,
+  "retry_delay": 3,
+  "max_reasks_per_session": 2,
+  "max_retry_share": 0.3
+}

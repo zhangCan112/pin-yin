@@ -1,0 +1,300 @@
+{
+  "tank_idle": {
+    "w": 340,
+    "h": 224,
+    "anchors": {
+      "muzzle": [
+        0.7532,
+        0.2991
+      ],
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "tank_fire": {
+    "w": 340,
+    "h": 224,
+    "anchors": {
+      "muzzle": [
+        0.7532,
+        0.2991
+      ],
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "tank_dead": {
+    "w": 340,
+    "h": 286,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_king_idle": {
+    "w": 259,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0761,
+        0.512
+      ]
+    }
+  },
+  "zombie_king_attack": {
+    "w": 260,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0754,
+        0.747
+      ]
+    }
+  },
+  "zombie_king_hurt": {
+    "w": 254,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0767,
+        0.5675
+      ]
+    }
+  },
+  "zombie_king_dead": {
+    "w": 704,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "tnt_golem_idle": {
+    "w": 267,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0758,
+        0.5897
+      ]
+    }
+  },
+  "tnt_golem_attack": {
+    "w": 328,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.065,
+        0.4865
+      ]
+    }
+  },
+  "tnt_golem_hurt": {
+    "w": 302,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.069,
+        0.5758
+      ]
+    }
+  },
+  "tnt_golem_dead": {
+    "w": 509,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "blaze_idle": {
+    "w": 311,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0729,
+        0.6008
+      ]
+    }
+  },
+  "blaze_attack": {
+    "w": 347,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0717,
+        0.3921
+      ]
+    }
+  },
+  "blaze_hurt": {
+    "w": 278,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.076,
+        0.6611
+      ]
+    }
+  },
+  "blaze_dead": {
+    "w": 345,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "blaze_power": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "hero_idle": {
+    "w": 298,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "hero_hurt": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_kid_cheer": {
+    "w": 329,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_kid_hurt": {
+    "w": 322,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0668,
+        0.4976
+      ]
+    }
+  },
+  "shell": {
+    "w": 48,
+    "h": 24,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "tnt_block": {
+    "w": 64,
+    "h": 64,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "fireball": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "rock": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "particle_square": {
+    "w": 8,
+    "h": 8,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  }
+}

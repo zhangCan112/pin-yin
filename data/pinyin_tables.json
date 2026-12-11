@@ -1,0 +1,47 @@
+{
+  "initials": ["b", "p", "m", "f", "d", "t", "n", "l", "g", "k", "h", "j", "q", "x", "zh", "ch", "sh", "r", "z", "c", "s", "y", "w"],
+  "medials": ["i", "u", "ü"],
+  "finals": ["a", "o", "e", "i", "u", "ü", "ai", "ei", "ui", "ao", "ou", "iu", "ie", "üe", "er", "an", "en", "in", "un", "ang", "eng", "ing", "ong"],
+  "whole_syllables": ["zhi", "chi", "shi", "ri", "zi", "ci", "si", "yi", "wu", "yu", "ye", "yue", "yuan", "yin", "yun", "ying"],
+  "drop_dots_initials": ["j", "q", "x"],
+  "tones": [
+    {"tone": 1, "name": "一声", "mark": "ˉ", "contour": "平平的", "speech": "一声"},
+    {"tone": 2, "name": "二声", "mark": "ˊ", "contour": "往上扬", "speech": "二声"},
+    {"tone": 3, "name": "三声", "mark": "ˇ", "contour": "先降后升", "speech": "三声"},
+    {"tone": 4, "name": "四声", "mark": "ˋ", "contour": "往下降", "speech": "四声"}
+  ],
+  "skills": {
+    "category": "类别混淆",
+    "mirror": "形近混淆",
+    "retroflex": "平翘舌",
+    "rule": "拼写规则",
+    "tone": "声调",
+    "mark": "标调",
+    "other": "其他"
+  },
+  "initial_groups": {
+    "mirror": [["b", "d", "p", "q"], ["f", "t"], ["m", "n"], ["n", "h"]],
+    "retroflex": [["z", "zh"], ["c", "ch"], ["s", "sh"], ["zh", "ch", "sh", "r"]]
+  },
+  "final_groups": {
+    "rule": [["ü", "u"]],
+    "mirror": [["ui", "iu"], ["an", "ang"], ["en", "eng"], ["in", "ing"], ["ie", "ei"], ["üe", "ie"], ["ai", "ei"], ["ao", "ou"], ["ong", "eng"], ["ong", "on"], ["a", "o"], ["o", "e"], ["e", "er"]]
+  },
+  "whole_groups": {
+    "retroflex": [["zhi", "chi", "shi", "ri", "zi", "ci", "si"]],
+    "mirror": [["yin", "ying"], ["yun", "yin"]],
+    "rule": [
+      ["yi", "i", "y", "ie", "in"],
+      ["wu", "u", "w", "ü"],
+      ["yu", "ü", "u", "y", "iu"],
+      ["ye", "ie", "ei", "e", "i"],
+      ["yue", "üe", "ue", "ie", "you"],
+      ["yuan", "üan", "yan", "an", "ün"],
+      ["yin", "in", "ing", "i"],
+      ["yun", "ün", "un", "in"],
+      ["ying", "ing", "in", "yang"]
+    ]
+  },
+  "final_traps": ["an", "ai", "i", "ao", "e", "ing", "ou", "en"],
+  "initial_traps": ["b", "m", "h", "zh", "d", "x", "n"]
+}

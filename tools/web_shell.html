@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>$GODOT_PROJECT_NAME</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: $GODOT_SPLASH_COLOR;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-splash.show-image--false {
+	display: none;
+}
+
+#status-splash.fullsize--true {
+	height: 100%;
+	width: 100%;
+	object-fit: contain;
+}
+
+#status-splash.use-filter--false {
+	image-rendering: pixelated;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+/* 本地定制：进度条下方的启动提示（下载中 / 启动引擎中 / 上次中途退出的提示与无声启动入口） */
+#status-hint {
+	bottom: 4%;
+	color: #4a2e14;
+	display: none;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	font-size: 1rem;
+	left: 0;
+	line-height: 1.6;
+	padding: 0 2rem;
+	position: absolute;
+	right: 0;
+	text-align: center;
+	white-space: pre-line;
+}
+
+#status-hint a {
+	color: #9b3943;
+}
+		</style>
+		$GODOT_HEAD_INCLUDE
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+			<div id="status-hint"></div>
+		</div>
+
+		<script src="$GODOT_URL"></script>
+		<script>
+const GODOT_CONFIG = $GODOT_CONFIG;
+const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
+
+// —— 本地定制（tools/web_shell.html）：无声启动开关 / 崩溃重载检测 / 启动阶段提示 ——
+// URL 带 ?noaudio=1 时把音频驱动换成 Dummy：用来排查 iPadOS 17“启动几秒后页面被杀并重载”的
+// 已知问题（godotengine/godot#110187，循环音频会显著加快触发）。无声模式下能稳定进游戏
+// 就说明与音频相关，可作为临时规避（游戏内静音 = 等效，只是少了音效和朗读）。
+const PG_PARAMS = new URLSearchParams(window.location.search);
+// 无声开关：地址加 ?noaudio=1 时禁用音频引擎，语音改用系统朗读（speechSynthesis）。
+// 用途：① 排查"启动几秒后进程被杀"是否与音频有关；② 老 iPad 兜底。性能足够的
+// 设备（含新平板）默认完整音频、用自录语音。崩溃重试时也会自动无声一次（见 PG_RETRY）。
+let PG_DUMMY_REASON = '';
+if (PG_PARAMS.has('noaudio')) {
+	GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--audio-driver', 'Dummy']);
+	PG_DUMMY_REASON = 'param';
+}
+// 排查实验开关：?nosave=1 禁用所有 user:// 写入（验证 IndexedDB 同步），
+// ?nomusic=1 不播音乐（验证 Sample 播放路径）。用法：地址后加参数。
+const PG_FLAGS = [];
+for (const flag of ['nosave', 'nomusic']) {
+	if (PG_PARAMS.has(flag)) {
+		GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--' + flag]);
+		PG_FLAGS.push(flag);
+	}
+}
+
+// 启动记录：每次页面加载先写 ok=false，startGame 成功才改 ok=true。
+// 若“上一次记录未成功 + 距今 < 10 分钟”，说明上一次启动中途页面被浏览器杀掉（iPad 崩溃重载）。
+// 用 localStorage（落盘）：iPadOS 杀进程会丢 sessionStorage，重试标记必须活过崩溃。
+let PG_LAST_RUN = null;
+try {
+	PG_LAST_RUN = JSON.parse(localStorage.getItem('pg-run') || 'null');
+} catch (err) { /* 无痕/隐私模式拿不到就算了 */ }
+try {
+	localStorage.setItem('pg-run', JSON.stringify({ t: Date.now(), ok: false }));
+} catch (err) { }
+
+// 崩溃重试 → 本次自动改用无声模式：iPad 老系统上音频疑似触发“启动几秒后进程被杀”，
+// 重试稳了即实锤。无声模式下游戏仍会用浏览器朗读（speechSynthesis）读拼音。
+let PG_RETRY = false;
+if (PG_LAST_RUN != null && PG_LAST_RUN.ok === false
+		&& (Date.now() - Number(PG_LAST_RUN.t || 0)) < 10 * 60 * 1000) {
+	PG_RETRY = true;
+	if (PG_DUMMY_REASON === '') {
+		GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--audio-driver', 'Dummy']);
+		PG_DUMMY_REASON = 'retry';
+	}
+}
+
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+	const statusHint = document.getElementById('status-hint');
+
+	// —— 客户端诊断日志（POST /client-log → 家里服务器 build\client-log.log）——
+	// iPad 无法远程开 DevTools；网页端把启动阶段事件与引擎输出回传，页面被杀
+	// 前用 sendBeacon 发送（浏览器保证尽量送达）。
+	// 所有事件先进统一出站队列，每 2 秒最多 1 个 beacon——Chromium/Safari 对
+	// 并发 sendBeacon 有缓冲上限（ERR_NO_BUFFER_SPACE），逐条发会打爆。
+	const PG_LOG_URL = '/client-log';
+	const PG_T0 = Date.now();
+	const PG_OUT = [];
+	const PG_OUT_MAX = 400;   // 出站队列上限（防堵塞时无限堆积）
+	let PG_FLUSH_TIMER = null;
+
+	function pgSend(events) {
+		try {
+			const body = JSON.stringify(events);
+			if (navigator.sendBeacon) {
+				navigator.sendBeacon(PG_LOG_URL, body);
+			} else {
+				fetch(PG_LOG_URL, { method: 'POST', body: body, keepalive: true });
+			}
+		} catch (err) { /* 日志失败不影响游戏 */ }
+	}
+
+	function pgFlush() {
+		if (PG_FLUSH_TIMER != null) {
+			clearTimeout(PG_FLUSH_TIMER);
+			PG_FLUSH_TIMER = null;
+		}
+		if (PG_OUT.length === 0) {
+			return;
+		}
+		const batch = PG_OUT.splice(0, PG_OUT.length);
+		pgSend(batch);
+	}
+
+	function pgQueue(ev, detail) {
+		const e = Object.assign({ ev: ev, ms: Date.now() - PG_T0 }, detail || {});
+		PG_OUT.push(e);
+		if (PG_OUT.length > PG_OUT_MAX) {
+			PG_OUT.splice(0, PG_OUT.length - PG_OUT_MAX);
+		}
+		if (PG_FLUSH_TIMER == null) {
+			PG_FLUSH_TIMER = setTimeout(pgFlush, 500);
+		}
+	}
+
+	// 立即发送（用于"马上就要死了"的事件：JS 报错 / 上下文丢失 / 页面隐藏）
+	function pgNow(ev, detail) {
+		pgFlush();
+		pgSend([Object.assign({ ev: ev, ms: Date.now() - PG_T0 }, detail || {})]);
+	}
+
+	// 游戏内（GDScript）通过 JavaScriptBridge 调用：window.pgLog('battle_open')
+	window.pgLog = pgQueue;
+	// 心跳 + 内存心跳（GDScript 侧也会调 pgLog('mem', ...)）：同一个 2 秒定时器里
+	// 一起排队 → 每 2 秒恰好 1 个 beacon。平板进程被杀是静默的，
+	// 心跳用于确定死亡的精确时刻与当时所在画面。
+	setInterval(function () {
+		if (document.visibilityState === 'visible') {
+			pgQueue('beat', {});
+		}
+		pgFlush();
+	}, 2000);
+
+	function pgQueueLine(kind, text) {
+		// 引擎 stdout/stderr → 统一出站队列（保留 console 输出）
+		pgQueue('engine', { kind: kind, text: String(text).slice(0, 500) });
+	}
+
+	pgQueue('page_open', {
+		ua: navigator.userAgent.slice(0, 220),
+		dummy: PG_DUMMY_REASON,
+		flags: PG_FLAGS,
+		retry: PG_LAST_RUN != null && PG_LAST_RUN.ok === false,
+		w: screen.width, h: screen.height,
+	});
+	window.addEventListener('error', function (e) {
+		pgNow('js_error', {
+			msg: String(e.message || e.error || 'unknown').slice(0, 400),
+			src: String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0),
+		});
+	});
+	window.addEventListener('unhandledrejection', function (e) {
+		pgNow('js_rejection', { msg: String(e.reason).slice(0, 400) });
+	});
+	window.addEventListener('pagehide', function () {
+		pgNow('page_hide', { vis: document.visibilityState });
+	});
+	document.addEventListener('visibilitychange', function () {
+		if (document.visibilityState === 'hidden') {
+			pgNow('page_hidden', {});
+		}
+	});
+
+	// —— WebGL 上下文丢失自动恢复 ——
+	// iPad 5 的 GPU 丢上下文时，引擎只会 alert“请刷新页面”卡住界面。这里抢在它
+	// 前面记录日志并自动重载；1 分钟内最多 2 次（防上下文反复丢失的死循环）。
+	const PG_CANVAS = document.getElementById('canvas');
+	if (PG_CANVAS != null) {
+		PG_CANVAS.addEventListener('webglcontextlost', function () {
+			pgNow('webgl_context_lost', {});
+			try {
+				const prev = JSON.parse(localStorage.getItem('pg-gl-reload') || 'null');
+				const n = (prev != null && (Date.now() - Number(prev.t || 0)) < 5 * 60 * 1000)
+					? Number(prev.n || 0) : 0;
+				if (n < 2) {
+					localStorage.setItem('pg-gl-reload', JSON.stringify({ t: Date.now(), n: n + 1 }));
+					setTimeout(function () { window.location.reload(); }, 150);
+				} else {
+					localStorage.setItem('pg-gl-reload', JSON.stringify({ t: Date.now(), n: 0 }));
+				}
+			} catch (err) { }
+		}, false);
+	}
+
+	const HINT_DOWNLOAD = '正在下载游戏文件…';
+	const HINT_COMPILE = '下载完成，正在启动游戏引擎…\n平板首次启动可能需要几分钟，请保持本页打开、不要锁屏、不要切到其他应用';
+	const HINT_SILENT_NOTE = '（本机已启用无声模式：没有音乐和音效，拼读改用平板自己的朗读声音）';
+	// 无声模式下在提示里注明，家长看到不会以为声音坏了
+	function hintText(base) {
+		return PG_DUMMY_REASON ? base + '\n' + HINT_SILENT_NOTE : base;
+	}
+	const NOAUDIO_LINK_HTML = PG_PARAMS.has('noaudio')
+		? '（本次已开启无声启动）'
+		: '<a href="?noaudio=1">无声启动（排查反复重载用）</a>';
+	// 上次启动半路被杀：明确告诉家长这不是“坏了”，说明本次已自动无声重试
+	const HINT_RELOAD = '上一次没有等到游戏启动，页面就被浏览器退出了\n（iPadOS 16/17 的已知问题）。本次已自动改为无声重试…\n如果这样能稳定玩，说明与声音有关；也可以点 ' + NOAUDIO_LINK_HTML;
+
+	let initializing = true;
+	let statusMode = '';
+	// 0 = 下载中；1 = 已下载完、启动引擎中（只往前升级，避免崩溃重试提示被覆盖后又降级）
+	let hintStage = 0;
+	let wasmDoneLogged = false;
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		// 提示行在“下载/启动”和“出错”两种模式下都显示：出错时保留无声启动入口
+		statusHint.style.display = (mode === 'progress' || mode === 'notice') ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setHint(text) {
+		statusHint.textContent = text;
+	}
+
+	function setHintHtml(html) {
+		statusHint.innerHTML = html;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		const msg = err instanceof Error ? err.message
+			: (typeof err === 'string' ? err : 'An unknown error occurred.');
+		pgNow('start_failed', { msg: String(msg).slice(0, 400) });
+		setStatusNotice(msg);
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		if (PG_RETRY) {
+			setHintHtml(HINT_RELOAD);
+			hintStage = 1; // 崩溃重试提示保持显示，不让"启动中"提示覆盖掉无声启动入口
+		} else {
+			setHint(hintText(HINT_DOWNLOAD));
+		}
+		engine.startGame({
+			'onPrint': function (text) {
+				console.log(text);
+				pgQueueLine('out', text);
+			},
+			'onPrintError': function (text) {
+				console.warn(text);
+				pgQueueLine('err', text);
+			},
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+					if (current >= total) {
+						if (!wasmDoneLogged) {
+							wasmDoneLogged = true;
+							pgQueue('wasm_download_done', {});
+						}
+						if (hintStage < 1) {
+							hintStage = 1;
+							setHint(hintText(HINT_COMPILE));
+						}
+					}
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			try {
+				// 记录“本次启动成功”：下次页面一加载就有它，可区分正常刷新与崩溃重载
+				localStorage.setItem('pg-run', JSON.stringify({ t: Date.now(), ok: true }));
+			} catch (err) { }
+			pgQueue('engine_started', {});
+			pgFlush();
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
