@@ -43,6 +43,8 @@ var _sky: SkyBackground
 var _tank: ActorView
 var _enemy: ActorView
 var _enemy_id := "zombie_king"
+var _colors: Array = ENEMY_PALETTE["zombie_king"]
+var _throw_tex := "rock"
 var _shell: ActorView
 var _throwable: ActorView
 var _flash: MuzzleFlash
@@ -194,13 +196,30 @@ func set_wave(index: int, total: int, enemy_name: String) -> void:
 		_wave_label.text = _wave_text
 
 
-## 敌人 id + 显示名（决定贴图 / 投掷物 / 粒子调色板 / 显示高）
-func set_enemy(id: String, display_name: String) -> void:
-	_enemy_id = id if ENEMY_PALETTE.has(id) else "zombie_king"
-	var h := float(ENEMY_HEIGHT.get(_enemy_id, 290.0))
+## 敌人 id + 显示名 + 外观参数（enemy 配置项本身）：height 显示高、throw 投掷物、
+## palette 可选碎块调色板（缺省从待机贴图取主色）。决定贴图 / 投掷物 / 粒子调色板 / 显示高。
+func set_enemy(id: String, display_name: String, style: Dictionary = {}) -> void:
+	# 没有贴图的 id 退回僵尸王，保证画面不出色块
+	_enemy_id = id if ActorView.load_tex(id + "_idle") != null else "zombie_king"
+	var h := float(style.get("height", ENEMY_HEIGHT.get(_enemy_id, 290.0)))
+	_colors = _resolve_palette(_enemy_id, style)
+	_throw_tex = str(style.get("throw", THROW_TEX.get(_enemy_id, "rock")))
 	_enemy.setup(_enemy_id + "_idle", 200, h, "height",
-			(ENEMY_PALETTE.get(_enemy_id) as Array)[0] as Color, display_name)
+			(_colors[0] as Color), display_name)
 	_layout()
+
+
+func _resolve_palette(enemy_id: String, style: Dictionary) -> Array:
+	var custom: Variant = style.get("palette", [])
+	if custom is Array and not (custom as Array).is_empty():
+		var out: Array = []
+		for c: Variant in (custom as Array):
+			out.append(c as Color if c is Color else Color(str(c)))
+		if not out.is_empty():
+			return out
+	if ENEMY_PALETTE.has(enemy_id):
+		return ENEMY_PALETTE[enemy_id]
+	return ActorView.dominant_colors(enemy_id + "_idle", 3)
 
 
 func set_enemy_hp(hp: int, max_hp: int) -> void:
@@ -681,7 +700,7 @@ func play_enemy_attack() -> void:
 
 	# 投掷物
 	_throwable.visible = not _reduced
-	_throwable.set_tex(str(THROW_TEX.get(_enemy_id, "rock")))
+	_throwable.set_tex(_throw_tex)
 	_throwable.position = hand
 	var throw_tw := create_tween()
 	throw_tw.tween_method(_throw_step.bind(hand, chest), 0.0, 1.0, 0.3)
@@ -743,12 +762,14 @@ func play_enemy_enter() -> void:
 		audio.call("play_sfx", "enemy_enter")
 	_enemy.visible = true
 	_enemy.modulate = Color.WHITE
-	_enemy.set_tex(_enemy_id + ("_power" if _enemy_id == "blaze" else "_idle"))
+	# 有蓄势帧的怪（烈焰人的 blaze_power 等）登场时先亮这一帧
+	var has_power := ActorView.load_tex(_enemy_id + "_power") != null
+	_enemy.set_tex(_enemy_id + ("_power" if has_power else "_idle"))
 	var tw := create_tween()
 	tw.tween_property(_enemy, "position:x", _enemy_base.x, ENTER_TIME)\
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tw.tween_callback(func() -> void:
-		if _enemy_id == "blaze" and _state == "enter":
+		if has_power and _state == "enter":
 			_enemy.set_tex(_enemy_id + "_idle"))
 	# 关卡横幅
 	if _banner != null:
@@ -822,7 +843,7 @@ func show_float_text(text: String, kind: String) -> void:
 # ---------- 内部 ----------
 
 func _palette() -> Array:
-	return ENEMY_PALETTE.get(_enemy_id, [Color("5f8a3a")]) as Array
+	return _colors
 
 
 func _tank_global(local: Vector2) -> Vector2:

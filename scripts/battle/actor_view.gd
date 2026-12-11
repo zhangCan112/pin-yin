@@ -8,6 +8,59 @@ const JSON_PATH := SPRITE_DIR + "sprites.json"
 
 static var _json_cache := {}
 static var _tex_cache := {}
+static var _color_cache := {}
+
+
+## 从贴图取主色（粒子碎块调色板用）：不透明像素量化到 4 位/通道后计数，
+## 取最多的 n 个且彼此色相差得开；跳过灰阶（描边/钢铁），不够时再放宽。
+## 读不到贴图返回 []。
+static func dominant_colors(tex_name: String, n: int = 3) -> Array:
+	if _color_cache.has(tex_name):
+		return _color_cache[tex_name]
+	var out: Array = []
+	var tex := load_tex(tex_name)
+	if tex != null:
+		var img: Image = tex.get_image()
+		if img != null:
+			if img.is_compressed():
+				img.decompress()
+			var w := img.get_width()
+			var h := img.get_height()
+			var step := maxi(1, int(ceil(sqrt(float(w * h) / 4000.0))))
+			var counts := {}
+			var colors := {}
+			for y in range(0, h, step):
+				for x in range(0, w, step):
+					var c := img.get_pixel(x, y)
+					if c.a < 0.9:
+						continue
+					var key := "%x%x%x" % [int(c.r * 15.0), int(c.g * 15.0), int(c.b * 15.0)]
+					counts[key] = int(counts.get(key, 0)) + 1
+					colors[key] = c
+			var keys: Array = counts.keys()
+			keys.sort_custom(func(a, b) -> bool: return int(counts[a]) > int(counts[b]))
+			for no_grey in [true, false]:
+				if out.size() >= n:
+					break
+				for k: String in keys:
+					var c: Color = colors[k]
+					if no_grey and maxf(c.r, maxf(c.g, c.b)) - minf(c.r, minf(c.g, c.b)) < 0.12:
+						continue
+					var close := false
+					for o: Color in out:
+						if Vector3(c.r - o.r, c.g - o.g, c.b - o.b).length() < 0.22:
+							close = true
+							break
+					if not close:
+						out.append(c)
+						if out.size() >= n:
+							break
+			# 不足 n 个（近灰的单色怪）：用已有主色的明暗变体补齐
+			var base: Color = out[0]
+			while out.size() < n:
+				out.append(base.darkened(0.25) if out.size() % 2 == 1 else base.lightened(0.3))
+	_color_cache[tex_name] = out
+	return out
 
 
 ## 读取 sprites.json（缺失/损坏返回 {}，不报错）
@@ -39,6 +92,7 @@ static func load_tex(tex_name: String) -> Texture2D:
 static func clear_cache() -> void:
 	_tex_cache.clear()
 	_json_cache.clear()
+	_color_cache.clear()
 
 
 var _sprite: Sprite2D = null

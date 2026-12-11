@@ -47,7 +47,7 @@
 ```powershell
 # 运行 / 测试 / 导出 / 局域网服务
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 run
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 test        # 无头单元测试（111 项）
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 test        # 无头单元测试（119 项）
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\godot.ps1 export      # 导出 Web 包到 build/web
 python tools\web_smoke.py                                                       # Playwright 浏览器冒烟（真实点击一局）
 ```

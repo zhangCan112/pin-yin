@@ -296,5 +296,1057 @@
         0.5
       ]
     }
+  },
+  "arrow": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "bone": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "web": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ice_shard": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "axe": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "magic_orb": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "slime_ball": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "water_ball": {
+    "w": 48,
+    "h": 48,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "skeleton_archer_idle": {
+    "w": 360,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "skeleton_archer_attack": {
+    "w": 360,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.1781,
+        0.485
+      ]
+    }
+  },
+  "skeleton_archer_hurt": {
+    "w": 360,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "skeleton_archer_power": {
+    "w": 360,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "skeleton_archer_dead": {
+    "w": 360,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "dark_knight_idle": {
+    "w": 349,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "dark_knight_attack": {
+    "w": 349,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0795,
+        0.6242
+      ]
+    }
+  },
+  "dark_knight_hurt": {
+    "w": 349,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "dark_knight_power": {
+    "w": 349,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "dark_knight_dead": {
+    "w": 349,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghast_idle": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghast_attack": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0906,
+        0.609
+      ]
+    }
+  },
+  "ghast_hurt": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghast_power": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghast_dead": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "evoker_idle": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "evoker_attack": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0664,
+        0.3576
+      ]
+    }
+  },
+  "evoker_hurt": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "evoker_power": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "evoker_dead": {
+    "w": 346,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "shadow_assassin_idle": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "shadow_assassin_attack": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0808,
+        0.7101
+      ]
+    }
+  },
+  "shadow_assassin_hurt": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "shadow_assassin_power": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "shadow_assassin_dead": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "magma_cube_idle": {
+    "w": 369,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "magma_cube_attack": {
+    "w": 369,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.08,
+        0.6624
+      ]
+    }
+  },
+  "magma_cube_hurt": {
+    "w": 369,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "magma_cube_power": {
+    "w": 369,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "magma_cube_dead": {
+    "w": 369,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "slime_idle": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "slime_attack": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0606,
+        0.4313
+      ]
+    }
+  },
+  "slime_hurt": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "slime_power": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "slime_dead": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "drowned_zombie_idle": {
+    "w": 368,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "drowned_zombie_attack": {
+    "w": 368,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.1183,
+        0.7643
+      ]
+    }
+  },
+  "drowned_zombie_hurt": {
+    "w": 368,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "drowned_zombie_power": {
+    "w": 368,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "drowned_zombie_dead": {
+    "w": 368,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "piglin_brute_idle": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "piglin_brute_attack": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0783,
+        0.8356
+      ]
+    }
+  },
+  "piglin_brute_hurt": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "piglin_brute_power": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "piglin_brute_dead": {
+    "w": 363,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "boar_king_idle": {
+    "w": 394,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "boar_king_attack": {
+    "w": 394,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.1628,
+        0.6938
+      ]
+    }
+  },
+  "boar_king_hurt": {
+    "w": 394,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "boar_king_power": {
+    "w": 394,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "boar_king_dead": {
+    "w": 394,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "frost_priest_idle": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "frost_priest_attack": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0951,
+        0.5073
+      ]
+    }
+  },
+  "frost_priest_hurt": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "frost_priest_power": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "frost_priest_dead": {
+    "w": 364,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghost_sword_idle": {
+    "w": 379,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghost_sword_attack": {
+    "w": 379,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.104,
+        0.741
+      ]
+    }
+  },
+  "ghost_sword_hurt": {
+    "w": 379,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghost_sword_power": {
+    "w": 379,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "ghost_sword_dead": {
+    "w": 379,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_back_bear_idle": {
+    "w": 366,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_back_bear_attack": {
+    "w": 366,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0848,
+        0.8161
+      ]
+    }
+  },
+  "iron_back_bear_hurt": {
+    "w": 366,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_back_bear_power": {
+    "w": 366,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_back_bear_dead": {
+    "w": 366,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "bat_dragon_idle": {
+    "w": 370,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "bat_dragon_attack": {
+    "w": 370,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.1389,
+        0.595
+      ]
+    }
+  },
+  "bat_dragon_hurt": {
+    "w": 370,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "bat_dragon_power": {
+    "w": 370,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "bat_dragon_dead": {
+    "w": 370,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_golem_idle": {
+    "w": 361,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_golem_attack": {
+    "w": 361,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0755,
+        0.8925
+      ]
+    }
+  },
+  "iron_golem_hurt": {
+    "w": 361,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_golem_power": {
+    "w": 361,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "iron_golem_dead": {
+    "w": 361,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "spider_idle": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "spider_attack": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.1274,
+        0.7051
+      ]
+    }
+  },
+  "spider_hurt": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "spider_power": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "spider_dead": {
+    "w": 358,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "snail_idle": {
+    "w": 359,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "snail_attack": {
+    "w": 359,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0728,
+        0.4762
+      ]
+    }
+  },
+  "snail_hurt": {
+    "w": 359,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "snail_power": {
+    "w": 359,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "snail_dead": {
+    "w": 359,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_soldier_idle": {
+    "w": 356,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_soldier_attack": {
+    "w": 356,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ],
+      "hand": [
+        0.0776,
+        0.3433
+      ]
+    }
+  },
+  "zombie_soldier_hurt": {
+    "w": 356,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_soldier_power": {
+    "w": 356,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
+  },
+  "zombie_soldier_dead": {
+    "w": 356,
+    "h": 360,
+    "anchors": {
+      "body": [
+        0.5,
+        0.5
+      ]
+    }
   }
 }

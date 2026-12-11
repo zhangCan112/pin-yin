@@ -439,6 +439,8 @@ func show_float_text(text: String, kind: String) -> void     # kind: "combo"|"pe
 | `tnt_golem_attack.png` | `受击动画/图片(12).jpg` | 出拳（拳朝左） |
 | `tnt_golem_hurt.png` | `受击动画/图片(11).jpg` | 后仰 |
 | `tnt_golem_dead.png` | `图片(8).jpg` | 碎成方块 |
+| `<id>_idle/attack/hurt/power/dead.png`（18 只新怪） | `新增怪物动画图.jpg` | 20 行 × 7 列动画总表，一行一只怪；取第 1/3/4/5/7 列。同一只怪各帧共用一个裁剪窗口（同尺度、同底边、同左右位置）。朝右的 6 只（骷髅弓箭手、史莱姆、蜗牛、唤魔师、冰霜祭司、僵尸兵）整行镜像。只重建这部分：`python tools/build_sprites.py --sheet-only` |
+| `arrow/bone/web/ice_shard/axe/magic_orb/slime_ball/water_ball.png` | 程序生成 | 新怪的投掷物（48×48） |
 | `blaze_idle.png` | `图片(21).jpg` | 站立 |
 | `blaze_attack.png` | `受击动画/图片(7).jpg` | 出拳 |
 | `blaze_hurt.png` | `图片(46).jpg` | 张臂后仰 |
