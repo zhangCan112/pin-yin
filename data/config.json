@@ -6,11 +6,11 @@
       "enemies": [
         {"id": "slime", "name": "史莱姆", "hp": 3, "height": 230, "throw": "slime_ball"},
         {"id": "spider", "name": "洞穴蜘蛛", "hp": 3, "height": 210, "throw": "web"},
-        {"id": "skeleton_archer", "name": "骷髅弓箭手", "hp": 3, "height": 280, "throw": "arrow"},
+        {"id": "skeleton_archer", "name": "骷髅弓箭手", "hp": 3, "height": 300, "throw": "arrow"},
         {"id": "bat_dragon", "name": "小蝠龙", "hp": 3, "height": 230, "throw": "magic_orb"},
         {"id": "snail", "name": "紫壳蜗牛", "hp": 3, "height": 210, "throw": "slime_ball"},
         {"id": "ghost_sword", "name": "幽灵小剑客", "hp": 3, "height": 270, "throw": "ice_shard"},
-        {"id": "zombie_soldier", "name": "僵尸兵", "hp": 3, "height": 280, "throw": "rock"}
+        {"id": "zombie_soldier", "name": "僵尸兵", "hp": 3, "height": 290, "throw": "rock"}
       ]
     },
     {

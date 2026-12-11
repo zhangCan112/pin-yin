@@ -57,6 +57,7 @@ GENERATED = ["shell", "tnt_block", "fireball", "rock", "particle_square"]
 # 列序：待机 / 起手 / 攻击 / 受击 / 蓄势 / 待机变体 / 倒地。取其中 5 列做成游戏帧。
 SHEET_SRC = r"新增怪物动画图.jpg"
 SHEET_COLS = 7
+SHEET_ROW_COUNT = 20
 SHEET_FRAMES = [("idle", 0), ("attack", 2), ("hurt", 3), ("power", 4), ("dead", 6)]
 SHEET_WORK_H = 720          # 小图先 NEAREST 放大到这个高度再抠图：白底/阴影阈值按 720px 源图标定
 SHEET_MAX_H = 360           # 终图上限（与其它敌人一致）
@@ -70,7 +71,7 @@ SHEET_ROWS = [
     (19, "snail"), (20, "zombie_soldier"),
 ]
 # 总表里面朝右的怪（游戏里敌人站右侧、要面向左边的坦克）：整行水平镜像
-SHEET_FLIP = set()
+SHEET_FLIP = {"skeleton_archer", "slime", "snail", "evoker", "frost_priest", "zombie_soldier"}
 # 程序生成的投掷物：怪物配置 throw 字段取值
 SHEET_PROJECTILES = ["arrow", "bone", "web", "slime_ball", "water_ball", "ice_shard", "axe",
                      "magic_orb"]
@@ -228,13 +229,13 @@ def split_sheet_cells(img: Image.Image) -> list[list[Image.Image]]:
     """按内容投影切成 行×7 格。投影切不出 20×7 时退回等分网格。"""
     rgb = np.array(img.convert("RGB")).astype(np.int32)
     ink = rgb.min(axis=2) < 225
-    row_bands = _content_bands(ink.any(axis=1), len(SHEET_ROWS))
+    row_bands = _content_bands(ink.any(axis=1), SHEET_ROW_COUNT)
     col_bands = _content_bands(ink.any(axis=0), SHEET_COLS)
     w, h = img.size
     if not row_bands:
-        rh = h / len(SHEET_ROWS)
-        row_bands = [(int(i * rh), int((i + 1) * rh)) for i in range(len(SHEET_ROWS))]
-        print("  总表：行投影不是 %d 段，改用等分行" % len(SHEET_ROWS))
+        rh = h / SHEET_ROW_COUNT
+        row_bands = [(int(i * rh), int((i + 1) * rh)) for i in range(SHEET_ROW_COUNT)]
+        print("  总表：行投影不是 %d 段，改用等分行" % SHEET_ROW_COUNT)
     if not col_bands:
         cw = w / SHEET_COLS
         col_bands = [(int(i * cw), int((i + 1) * cw)) for i in range(SHEET_COLS)]

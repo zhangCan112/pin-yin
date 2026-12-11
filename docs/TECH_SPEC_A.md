@@ -92,7 +92,7 @@ tools/export_speech_texts.gd            导出需要语音合成的全部文本�
 步骤 id 与中文名：`initial`=声母、`medial`=介母、`final`=韵母、`whole`=整体认读、`tone`=声调、`mark`=标调。
 
 ### 3.3 `data/config.json`
-`enemies[{id,name,hp}]`（出场顺序）、`player_hp`、`damage_per_error`、`repair_every_clean_streak`、`repair_amount`、`daily_session_target`、`listen_wave`（敌人下标，从该关起可出听音题）、`listen_chance`、`retry_delay`、`max_reasks_per_session`、`max_retry_share`。
+`enemy_tiers[{name, enemies[{id,name,hp,height,throw}]}]`（按弱→强分档，每档一个怪物池；一局的第 N 关从第 N 档取，取第「累计局号 mod 池大小」只，见 `EnemyRoster.build`；`height` 显示高、`throw` 投掷物贴图名）、`player_hp`、`damage_per_error`、`repair_every_clean_streak`、`repair_amount`、`daily_session_target`、`listen_wave`（敌人下标，从该关起可出听音题）、`listen_chance`、`retry_delay`、`max_reasks_per_session`、`max_retry_share`。没有 `enemy_tiers` 时退回 `enemies[{id,name,hp}]`（固定出场顺序）。
 
 ---
 
