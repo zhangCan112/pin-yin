@@ -356,11 +356,10 @@ $ReleaseNotesTemplate = @'
 {{HASH}}  {{PKG_NAME}}.zip
 ```
 '@
-$ReleaseNotes = $ReleaseNotesTemplate `
-    .Replace('{{VERSION}}', $Version) `
-    .Replace('{{PKG_NAME}}', $PkgName) `
-    .Replace('{{SIZE_MB}}', "$ZipSizeMB") `
-    .Replace('{{HASH}}', $Hash)
+$ReleaseNotes = $ReleaseNotesTemplate.Replace('{{VERSION}}', $Version)
+$ReleaseNotes = $ReleaseNotes.Replace('{{PKG_NAME}}', $PkgName)
+$ReleaseNotes = $ReleaseNotes.Replace('{{SIZE_MB}}', "$ZipSizeMB")
+$ReleaseNotes = $ReleaseNotes.Replace('{{HASH}}', $Hash)
 [System.IO.File]::WriteAllText($NotesPath, $ReleaseNotes, $Utf8NoBom)
 
 Write-Host ""
