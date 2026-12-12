@@ -11,3 +11,4 @@
 # 本机
 __pycache__/
 *.pyc
+tools/lan_server/target/
